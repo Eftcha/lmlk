@@ -20,7 +20,9 @@ export function googleConfigured(): boolean {
 
 /** Public address of the app. On Railway set APP_URL; otherwise taken from the request. */
 export function appUrl(req: Request): string {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  const set = process.env.APP_URL?.trim().replace(/\/+$/, "");
+  // "tellbook.up.railway.app" without a scheme: Google refuses that as a redirect address.
+  if (set) return /^https?:\/\//i.test(set) ? set : `https://${set}`;
   const h = req.headers;
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const proto = h.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "");
