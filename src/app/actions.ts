@@ -3,7 +3,9 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { editingEnabled } from "@/lib/editing";
+import { requirePermission } from "@/lib/auth";
+
+const HAS_UPDATED_BY = new Set(["locus", "feature", "basket", "find_object"]);
 import { ENTITIES, type EntityKey, type FieldDef } from "@/lib/entities";
 import { isUuid } from "@/lib/ids";
 import { detailHref } from "@/lib/urls";
@@ -50,12 +52,17 @@ function norm(fd: FieldDef, v: unknown): string | number | null {
 }
 
 export async function saveRecord(_prev: SaveState, form: FormData): Promise<SaveState> {
-  if (!editingEnabled()) return { error: "Editing is switched off on this server." };
   const entity = String(form.get("_entity")) as EntityKey;
   const id = String(form.get("_id"));
   const version = Number(form.get("_version"));
   const def = ENTITIES[entity];
   if (!def || !isUuid(id)) return { error: "Unknown record." };
+  let user;
+  try {
+    user = await requirePermission("edit", entity);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
 
   const editable = def.fields.filter((f) => !f.readOnly);
   const values: Record<string, string> = {};
@@ -89,12 +96,13 @@ export async function saveRecord(_prev: SaveState, form: FormData): Promise<Save
     if (changes.length) {
       await conn.query("UPDATE sync_counter SET value = LAST_INSERT_ID(value + 1) WHERE id = 1");
       const [[{ v }]] = await conn.query<RowDataPacket[]>("SELECT LAST_INSERT_ID() v");
+      const byCol = HAS_UPDATED_BY.has(def.table) ? ", updated_by = ?" : "";
       const [res] = await conn.query<ResultSetHeader>(
-        `UPDATE \`${def.table}\` SET ${changes.map((c) => `\`${c.col}\` = ?`).join(", ")}, row_version = ? WHERE id = ?`,
-        [...changes.map((c) => parsed[c.col]), v, id]);
+        `UPDATE \`${def.table}\` SET ${changes.map((c) => `\`${c.col}\` = ?`).join(", ")}, row_version = ?${byCol} WHERE id = ?`,
+        [...changes.map((c) => parsed[c.col]), v, ...(byCol ? [user.id] : []), id]);
       if (res.affectedRows !== 1) throw new Error("Save failed.");
-      await conn.query("INSERT INTO change_log (entity_type, entity_id, field_name, old_value, new_value) VALUES ?",
-        [changes.map((c) => [entity, id, c.col, norm(c, cur[c.col]), parsed[c.col]])]);
+      await conn.query("INSERT INTO change_log (entity_type, entity_id, field_name, old_value, new_value, user_id) VALUES ?",
+        [changes.map((c) => [entity, id, c.col, norm(c, cur[c.col]), parsed[c.col], user.id])]);
     }
     await conn.commit();
   } catch (e) {

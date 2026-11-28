@@ -13,10 +13,12 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:build-import": "python -I db/import_fm.py",
     "db:load": "node --env-file-if-exists=.env.local scripts/load-sql.mjs",
-    "db:import-images": "node --env-file-if-exists=.env.local scripts/import-images.mjs"
+    "db:import-images": "node --env-file-if-exists=.env.local scripts/import-images.mjs",
+    "user:add": "node --env-file-if-exists=.env.local scripts/add-user.mjs"
   },
   "dependencies": {
     "exif-reader": "^2.0.3",
+    "jose": "^6.2.18",
     "mysql2": "^3.24.6",
     "next": "16.4.6",
     "react": "19.3.0",

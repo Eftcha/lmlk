@@ -6,6 +6,7 @@ import { listBaskets, seasonsAndAreas, suggestions } from "@/lib/data";
 import { fmtDate, fmtNum, STATUS_LABEL } from "@/lib/format";
 import { keep, str, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Baskets" };
 
@@ -21,6 +22,7 @@ export default function Page({ searchParams }: PageProps<"/baskets">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireUser();
   const sp = await searchParams;
   const p = { q: str(sp, "q"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"),
     extra: { content: str(sp, "content"), status: str(sp, "status") } };

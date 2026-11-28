@@ -6,6 +6,7 @@ import { A, Badge, Empty, KV, PageHeader, Section, Skeleton, Table } from "@/com
 import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, objectsOfLocus } from "@/lib/data";
 import { fmtBool, fmtDate, fmtNum, STATUS_LABEL } from "@/lib/format";
 import { editHref, href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export default function Page({ params }: PageProps<"/loci/[season]/[area]/[no]">) {
   return (
@@ -16,6 +17,7 @@ export default function Page({ params }: PageProps<"/loci/[season]/[area]/[no]">
 }
 
 async function Locus({ params }: { params: PageProps<"/loci/[season]/[area]/[no]">["params"] }) {
+  await requireUser();
   const p = await params;
   const s = Number(p.season), a = decodeURIComponent(p.area), no = Number(p.no);
   const l = await getLocus(s, a, no);
@@ -29,7 +31,7 @@ async function Locus({ params }: { params: PageProps<"/loci/[season]/[area]/[no]
       <PageHeader
         kicker={<Link href={`/loci?season=${s}&area=${encodeURIComponent(a)}`} className="hover:underline">Loci · season {s} · area {a}</Link>}
         title={String(l.code)}
-        actions={<><NewButton href={`/new/basket?locus=${id}`}>Basket</NewButton><NewButton href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton><EditButton href={editHref("locus", id)} /></>}
+        actions={<><NewButton entity="basket" href={`/new/basket?locus=${id}`}>Basket</NewButton><NewButton entity="feature" href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton><EditButton entity="locus" href={editHref("locus", id)} /></>}
       >
         {l.locus_type ? <Badge tone="blue">{String(l.locus_type)}</Badge> : null}
         {l.phase ? <Badge>Phase {String(l.phase)}</Badge> : null}

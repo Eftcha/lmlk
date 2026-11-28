@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { NavLinks, NavLinksFallback } from "@/components/nav-links";
+import { UserMenu } from "@/components/user-menu";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -30,13 +31,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={<NavLinksFallback />}>
               <NavLinks />
             </Suspense>
-            <form action="/go" className="ml-auto flex w-full sm:w-auto">
+            <div className="ml-auto flex w-full items-center gap-3 sm:w-auto">
+            <form action="/go" className="flex flex-1 sm:flex-none">
               <input
                 name="q"
                 placeholder="Go to: 12/W1/L100, 50083, 50083/1…"
                 className="w-full rounded-md border border-zinc-300 bg-transparent px-2.5 py-1.5 text-sm sm:w-64 dark:border-zinc-700"
               />
             </form>
+            <Suspense fallback={null}>
+              <UserMenu />
+            </Suspense>
+            </div>
           </div>
         </header>
         <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</div>

@@ -6,13 +6,14 @@ import { A, Badge, PageHeader, Pager, Skeleton, Table } from "@/components/ui";
 import { listFeatures, seasonsAndAreas, suggestions } from "@/lib/data";
 import { keep, str, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Features" };
 
 export default function Page({ searchParams }: PageProps<"/features">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Features" actions={<Suspense fallback={null}><NewButton href="/new/feature">New feature</NewButton></Suspense>} />
+      <PageHeader title="Features" actions={<Suspense fallback={null}><NewButton href="/new/feature" entity="feature">New feature</NewButton></Suspense>} />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
@@ -21,6 +22,7 @@ export default function Page({ searchParams }: PageProps<"/features">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireUser();
   const sp = await searchParams;
   const p = { q: str(sp, "q"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { type: str(sp, "type") } };
   const [res, opts, sug] = await Promise.all([listFeatures(p), seasonsAndAreas(), suggestions("feature", ["feature_type"])]);

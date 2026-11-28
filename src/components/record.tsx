@@ -2,7 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue } from "@/components/ui";
 import { historyOf, photosFor, relationsFor, RELATION_LABEL } from "@/lib/data";
-import { editingEnabled } from "@/lib/editing";
+import { currentUser } from "@/lib/auth";
+import { can, type Entity } from "@/lib/permissions";
 import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
 import { linkTexts } from "@/lib/refs";
 import type { RefContext } from "@/lib/refs-parse";
@@ -137,15 +138,17 @@ export async function History({ entity, id }: { entity: EntityKey; id: string })
   );
 }
 
-/** Decided per request (not at build time), so EDITING_ENABLED can be changed on the server. */
-export async function NewButton({ href, children }: { href: string; children: React.ReactNode }) {
+/** Shown only to roles that may create this kind of record (src/lib/permissions.ts). */
+export async function NewButton({ href, entity, children }: { href: string; entity: Entity; children: React.ReactNode }) {
   await connection();
-  if (!editingEnabled()) return null;
+  const u = await currentUser();
+  if (!can(u?.role, "create", entity)) return null;
   return <Link href={href} className={btn}>+ {children}</Link>;
 }
 
-export function EditButton({ href }: { href: string }) {
-  if (!editingEnabled()) return null;
+export async function EditButton({ href, entity }: { href: string; entity: Entity }) {
+  const u = await currentUser();
+  if (!can(u?.role, "edit", entity)) return null;
   return <Link href={href} className={btn}>Edit</Link>;
 }
 

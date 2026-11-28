@@ -5,6 +5,7 @@ import { A, Badge, KV, PageHeader, Section, Skeleton } from "@/components/ui";
 import { getBotany } from "@/lib/data";
 import { isUuid } from "@/lib/ids";
 import { editHref, href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export default function Page({ params }: PageProps<"/botany/[id]">) {
   return (
@@ -15,6 +16,7 @@ export default function Page({ params }: PageProps<"/botany/[id]">) {
 }
 
 async function Sample({ params }: { params: PageProps<"/botany/[id]">["params"] }) {
+  await requireUser();
   const { id } = await params;
   const a = isUuid(id) ? await getBotany(id) : null;
   if (!a) return <NotFound what="Archaeobotany sample" />;
@@ -28,7 +30,7 @@ async function Sample({ params }: { params: PageProps<"/botany/[id]">["params"] 
   return (
     <div className="space-y-4">
       <PageHeader kicker={<Link href="/botany" className="hover:underline">Archaeobotany</Link>} title={`Sample from basket ${String(a.basket_no)}`}
-        actions={<EditButton href={editHref("archaeobotany", id)} />}>
+        actions={<EditButton entity="archaeobotany" href={editHref("archaeobotany", id)} />}>
         {a.sample_type ? <Badge tone="blue">{String(a.sample_type)}</Badge> : null}
         {Number(a.c14_relevant) ? <Badge tone="green">C14 relevant</Badge> : null}
       </PageHeader>

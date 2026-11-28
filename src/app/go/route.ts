@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2/promise";
+import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { href } from "@/lib/urls";
 
@@ -8,6 +9,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") ?? "").trim().replace(/\s+/g, "");
   const to = (path: string) => Response.redirect(new URL(path, url), 303);
+  if (!(await currentUser())) return to("/login");
   if (!q) return to("/");
   const pool = db();
 

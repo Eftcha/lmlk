@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Section, Skeleton } from "@/components/ui";
 import { dbStatus } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 const CARDS = [
   ["/loci", "Loci", "Loci"],
@@ -29,6 +30,7 @@ export default function Home() {
 }
 
 async function Overview() {
+  await requireUser();
   await connection();
   const s = await dbStatus();
   if (!s.ok) return <p className="text-sm text-red-600">Database not reachable: {s.error}</p>;

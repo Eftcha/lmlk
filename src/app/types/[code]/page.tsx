@@ -4,6 +4,7 @@ import { EditButton, History, NotFound, Photos, RecordSections } from "@/compone
 import { A, Badge, PageHeader, Section, Skeleton, Table } from "@/components/ui";
 import { getType, objectsOfType } from "@/lib/data";
 import { editHref, href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export default function Page({ params }: PageProps<"/types/[code]">) {
   return (
@@ -14,6 +15,7 @@ export default function Page({ params }: PageProps<"/types/[code]">) {
 }
 
 async function TypeRecord({ params }: { params: PageProps<"/types/[code]">["params"] }) {
+  await requireUser();
   const code = decodeURIComponent((await params).code);
   const t = await getType(code);
   if (!t) return <NotFound what={`Type ${code}`} />;
@@ -21,7 +23,7 @@ async function TypeRecord({ params }: { params: PageProps<"/types/[code]">["para
   const objects = await objectsOfType(id);
   return (
     <div className="space-y-4">
-      <PageHeader kicker={<Link href="/types" className="hover:underline">Pottery types</Link>} title={code} actions={<EditButton href={editHref("pottery_type", id)} />}>
+      <PageHeader kicker={<Link href="/types" className="hover:underline">Pottery types</Link>} title={code} actions={<EditButton entity="pottery_type" href={editHref("pottery_type", id)} />}>
         {t.vessel_class ? <Badge tone="blue">{String(t.vessel_class)}</Badge> : null}
         {t.period ? <Badge>{String(t.period)}</Badge> : null}
       </PageHeader>

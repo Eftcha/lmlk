@@ -7,13 +7,14 @@ import { listLoci, seasonsAndAreas } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { keep, str, type SP } from "@/lib/params";
 import { href } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Loci" };
 
 export default function Page({ searchParams }: PageProps<"/loci">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Loci" actions={<Suspense fallback={null}><NewButton href="/new/locus">New locus</NewButton></Suspense>} />
+      <PageHeader title="Loci" actions={<Suspense fallback={null}><NewButton href="/new/locus" entity="locus">New locus</NewButton></Suspense>} />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
@@ -22,6 +23,7 @@ export default function Page({ searchParams }: PageProps<"/loci">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireUser();
   const sp = await searchParams;
   const p = { q: str(sp, "q"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page") };
   const [res, opts] = await Promise.all([listLoci(p), seasonsAndAreas()]);

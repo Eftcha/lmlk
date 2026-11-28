@@ -6,7 +6,8 @@ import { NotFound } from "@/components/record";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { suggestions } from "@/lib/data";
 import { db } from "@/lib/db";
-import { editingEnabled } from "@/lib/editing";
+import { requireUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
 import { isUuid } from "@/lib/ids";
 import { detailHref } from "@/lib/urls";
@@ -28,8 +29,9 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/edit/[entity]/[id
   const justCreated = sp.new === "1";
   const def = ENTITIES[entity as EntityKey];
   if (!def || !isUuid(id)) return <NotFound what="Record" />;
-  if (!editingEnabled()) {
-    return <p className="text-sm text-zinc-500">Editing is switched off on this server (set EDITING_ENABLED=true; only on a server without outside access until sign-in exists).</p>;
+  const user = await requireUser();
+  if (!can(user.role, "edit", def.key)) {
+    return <p className="text-sm text-zinc-500">Your role ({user.role}) cannot edit this kind of record. Ask an admin if you need to.</p>;
   }
   const [[row]] = await db().query<RowDataPacket[]>(`SELECT * FROM \`${def.table}\` WHERE id = ?`, [id]);
   if (!row) return <NotFound what={def.label} />;

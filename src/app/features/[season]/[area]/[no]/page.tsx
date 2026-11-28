@@ -8,6 +8,7 @@ import { str } from "@/lib/params";
 import { linkTexts } from "@/lib/refs";
 import { RefText } from "@/components/ui";
 import { editHref, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 type P = PageProps<"/features/[season]/[area]/[no]">;
 
@@ -20,6 +21,7 @@ export default function Page({ params, searchParams }: P) {
 }
 
 async function Feature({ params, searchParams }: Pick<P, "params" | "searchParams">) {
+  await requireUser();
   const [p, sp] = await Promise.all([params, searchParams]);
   const s = Number(p.season), a = decodeURIComponent(p.area), no = Number(p.no), dup = Number(str(sp, "dup") ?? 0);
   const f = await getFeature(s, a, no, dup);
@@ -34,7 +36,7 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
       <PageHeader
         kicker={<Link href={`/features?season=${s}&area=${encodeURIComponent(a)}`} className="hover:underline">Features · season {s} · area {a}</Link>}
         title={String(f.code)}
-        actions={<EditButton href={editHref("feature", id)} />}
+        actions={<EditButton entity="feature" href={editHref("feature", id)} />}
       >
         {f.feature_type ? <Badge tone="blue">{String(f.feature_type)}</Badge> : null}
         {f.phase ? <Badge>Phase {String(f.phase)}</Badge> : null}

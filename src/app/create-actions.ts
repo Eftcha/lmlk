@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { editingEnabled } from "@/lib/editing";
+import { requirePermission } from "@/lib/auth";
+import type { Entity } from "@/lib/permissions";
 import { isUuid } from "@/lib/ids";
 import { FEATURE_RANGE, LOCUS_RANGE } from "@/lib/numbering";
 import { editHref, href } from "@/lib/urls";
@@ -50,9 +51,16 @@ async function one(conn: PoolConnection, sql: string, args: unknown[]) {
 }
 
 /** Common frame: checks, one transaction, version stamp, "created" history entry, then open the edit form. */
-async function create(form: FormData, entity: string, build: (conn: PoolConnection, version: number) => Promise<{ id: string; summary: string }>): Promise<CreateState> {
+const WITH_AUTHOR: Partial<Record<Entity, string>> = { locus: "locus", feature: "feature", basket: "basket", object: "find_object" };
+
+async function create(form: FormData, entity: Entity, build: (conn: PoolConnection, version: number) => Promise<{ id: string; summary: string }>): Promise<CreateState> {
   const values = Object.fromEntries([...form.entries()].filter(([k]) => !k.startsWith("$")).map(([k, v]) => [k, String(v)]));
-  if (!editingEnabled()) return { error: "Editing is switched off on this server.", values };
+  let user;
+  try {
+    user = await requirePermission("create", entity);
+  } catch (e) {
+    return { error: (e as Error).message, values };
+  }
   const conn = await db().getConnection();
   let id = "";
   try {
@@ -61,8 +69,10 @@ async function create(form: FormData, entity: string, build: (conn: PoolConnecti
     const [[{ v }]] = await conn.query<RowDataPacket[]>("SELECT LAST_INSERT_ID() v");
     const res = await build(conn, Number(v));
     id = res.id;
-    await conn.query("INSERT INTO change_log (entity_type, entity_id, field_name, old_value, new_value) VALUES (?, ?, NULL, NULL, ?)",
-      [entity, id, `created: ${res.summary}`]);
+    const table = WITH_AUTHOR[entity];
+    if (table) await conn.query(`UPDATE ${table} SET created_by = ?, updated_by = ? WHERE id = ?`, [user.id, user.id, id]);
+    await conn.query("INSERT INTO change_log (entity_type, entity_id, field_name, old_value, new_value, user_id) VALUES (?, ?, NULL, NULL, ?, ?)",
+      [entity, id, `created: ${res.summary}`, user.id]);
     await conn.commit();
   } catch (e) {
     await conn.rollback().catch(() => {});

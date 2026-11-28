@@ -6,6 +6,7 @@ import { listBotany, seasonsAndAreas } from "@/lib/data";
 import { fmtBool } from "@/lib/format";
 import { keep, str, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Archaeobotany" };
 
@@ -21,6 +22,7 @@ export default function Page({ searchParams }: PageProps<"/botany">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireUser();
   const sp = await searchParams;
   const p = { q: str(sp, "q"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page") };
   const [res, opts] = await Promise.all([listBotany(p), seasonsAndAreas()]);

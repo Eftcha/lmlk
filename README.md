@@ -31,6 +31,36 @@ powershell -ExecutionPolicy Bypass -File "..\.mysql-local\start-mysql.ps1"
 
 `.env.local` already points at it (database `azekah`). Deleting the `.mysql-local` folder removes MySQL and its data completely.
 
+## Sign-in (Google accounts only)
+
+Every page needs a signed-in team member; there are no passwords. An admin puts each person's
+Google email on the team list (**Team** in the header, `/admin/users`) with a role:
+
+| Role | Can |
+|---|---|
+| admin | everything, including the team list |
+| supervisor | create and edit loci, features, baskets, objects, botany samples |
+| registrar | create and edit objects, botany samples and pottery types; edit baskets |
+| viewer | look only |
+
+The rules live in `src/lib/permissions.ts`; buttons and the server checks both follow them.
+Switching a person's access off signs them out on every device; "sign out everywhere" does that for a lost tablet.
+
+**Set up Google sign-in (once per address the app runs at):**
+1. https://console.cloud.google.com → create a project (e.g. "Azekah") → **APIs & Services → OAuth consent screen**:
+   External, app name "Azekah Database", your email as support contact; add the team as test users or publish the app.
+2. **Credentials → Create credentials → OAuth client ID → Web application.**
+   Authorized redirect URIs: `http://localhost:3000/auth/google/callback` and later `https://<railway domain>/auth/google/callback`.
+3. Put the client ID and secret in `.env.local` (and later in Railway's Variables) as `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, plus `APP_URL` (the app's public address).
+4. Add the first admin (your Google email), then sign in:
+   ```powershell
+   npm run user:add -- --email you@gmail.com --name "Your Name" --role admin
+   ```
+
+For testing on a developer PC only, `ALLOW_DEV_LOGIN=true` in `.env.local` enables `/auth/dev?email=…`
+(sign in as a listed member without Google). It is ignored in production builds.
+
 ## Import the FileMaker data
 
 Needs Python 3 and the export in `..\FileMaker\FM2026\Full Export\`. The load **replaces** all
@@ -62,12 +92,11 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   A number used twice in FileMaker opens with `?dup=1` for the second record.
 - The "Go to" box in the header accepts `12/W1/L100`, `AZK/24/S1/F706`, `50083` (basket) and `50083/1` (object).
 - Locus, feature, basket and object numbers written inside text become links (docs/schema-design.md §5).
-- Editing: `/edit/<type>/<id>`, reached from the Edit button. There is no sign-in yet, so editing only works
-  where `EDITING_ENABLED=true` is set (it is in this PC's `.env.local`); keep it off on Railway until sign-in exists.
-  Each save records old and new values in `change_log` and is refused if someone else saved the record first.
+- Editing: `/edit/<type>/<id>`, reached from the Edit button (shown only to roles that may edit).
+  Each save records old and new values and who made them in `change_log`, and is refused if someone else saved the record first.
   Season, area and record numbers, stratigraphic relations, elevations, pottery readings and joins are not editable yet.
 
-### Creating records (`/new/<type>`, same EDITING_ENABLED switch)
+### Creating records (`/new/<type>`, by role)
 
 | Where | Button | What it does |
 |---|---|---|

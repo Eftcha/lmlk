@@ -5,6 +5,7 @@ import { getObject, joinsOf } from "@/lib/data";
 import { fmtNum } from "@/lib/format";
 import { str } from "@/lib/params";
 import { editHref, href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 type P = PageProps<"/objects/[...no]">;
 
@@ -17,6 +18,7 @@ export default function Page({ params, searchParams }: P) {
 }
 
 async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "searchParams">) {
+  await requireUser();
   const [p, sp] = await Promise.all([params, searchParams]);
   const objectNo = p.no.map(decodeURIComponent).join("/");
   const dup = Number(str(sp, "dup") ?? 0);
@@ -31,7 +33,7 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
       <PageHeader
         kicker="Object"
         title={`${String(o.object_name ?? "Object")} ${objectNo}`}
-        actions={<EditButton href={editHref("object", id)} />}
+        actions={<EditButton entity="object" href={editHref("object", id)} />}
       >
         {o.material ? <Badge tone="blue">{String(o.material)}</Badge> : null}
         {o.period ? <Badge>{String(o.period)}</Badge> : null}

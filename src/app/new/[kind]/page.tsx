@@ -8,7 +8,8 @@ import { NotFound } from "@/components/record";
 import { A, PageHeader, Skeleton, btn } from "@/components/ui";
 import { seasonsAndAreas, suggestions } from "@/lib/data";
 import { db } from "@/lib/db";
-import { editingEnabled } from "@/lib/editing";
+import { requireUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { fmtNum } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { currentSeason, nextBasketNo, nextLocusOrFeatureNo, nextSerial, OBJECT_SERIES, todayIsrael, usedSerials } from "@/lib/numbering";
@@ -30,8 +31,11 @@ const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
 async function New({ params, searchParams }: { params: Promise<{ kind: string }>; searchParams: Promise<SP> }) {
   const [{ kind }, sp] = await Promise.all([params, searchParams]);
   await connection(); // today's date and the suggested numbers are per request
-  if (!editingEnabled()) {
-    return <p className="text-sm text-zinc-500">Creating records is switched off on this server (EDITING_ENABLED is not set; there is no sign-in yet).</p>;
+  const user = await requireUser();
+  const entity = ({ locus: "locus", feature: "feature", basket: "basket", object: "object", sample: "archaeobotany", type: "pottery_type" } as const)[kind as "locus"];
+  if (!entity) return <NotFound what="Page" />;
+  if (!can(user.role, "create", entity)) {
+    return <p className="text-sm text-zinc-500">Your role ({user.role}) cannot create this kind of record. Ask an admin if you need to.</p>;
   }
   const today = todayIsrael();
 

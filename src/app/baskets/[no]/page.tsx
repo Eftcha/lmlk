@@ -6,6 +6,7 @@ import { botanyOfBasket, getBasket, objectsOfBasket, readingsOf, subBaskets } fr
 import { fmtDate, fmtNum, STATUS_LABEL } from "@/lib/format";
 import { str } from "@/lib/params";
 import { editHref, href } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 type P = PageProps<"/baskets/[no]">;
 
@@ -18,6 +19,7 @@ export default function Page({ params, searchParams }: P) {
 }
 
 async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams">) {
+  await requireUser();
   const [p, sp] = await Promise.all([params, searchParams]);
   const no = decodeURIComponent(p.no), dup = Number(str(sp, "dup") ?? 0);
   const b = await getBasket(no, dup);
@@ -32,7 +34,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
       <PageHeader
         kicker={<>Basket · season {String(b.season_code ?? "?")} · area {String(b.area_code ?? "?")}</>}
         title={`Basket ${no}`}
-        actions={<>{!b.parent_basket_id && <NewButton href={`/new/basket?parent=${id}`}>Sub-basket</NewButton>}<NewButton href={`/new/object?basket=${id}`}>Object</NewButton><NewButton href={`/new/sample?basket=${id}`}>Botany sample</NewButton><EditButton href={editHref("basket", id)} /></>}
+        actions={<>{!b.parent_basket_id && <NewButton entity="basket" href={`/new/basket?parent=${id}`}>Sub-basket</NewButton>}<NewButton entity="object" href={`/new/object?basket=${id}`}>Object</NewButton><NewButton entity="archaeobotany" href={`/new/sample?basket=${id}`}>Botany sample</NewButton><EditButton entity="basket" href={editHref("basket", id)} /></>}
       >
         {b.content ? <Badge tone="blue">{String(b.content)}</Badge> : null}
         {b.status ? <Badge tone={b.status === "+" ? "green" : "zinc"}>{b.status as string} {STATUS_LABEL[String(b.status)] ?? ""}</Badge> : null}

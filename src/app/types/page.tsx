@@ -6,13 +6,14 @@ import { A, PageHeader, Pager, Skeleton, Table } from "@/components/ui";
 import { listTypes } from "@/lib/data";
 import { keep, str, type SP } from "@/lib/params";
 import { href } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Pottery types" };
 
 export default function Page({ searchParams }: PageProps<"/types">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Pottery types" actions={<Suspense fallback={null}><NewButton href="/new/type">New type</NewButton></Suspense>} />
+      <PageHeader title="Pottery types" actions={<Suspense fallback={null}><NewButton href="/new/type" entity="pottery_type">New type</NewButton></Suspense>} />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
@@ -21,6 +22,7 @@ export default function Page({ searchParams }: PageProps<"/types">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireUser();
   const sp = await searchParams;
   const p = { q: str(sp, "q"), page: str(sp, "page") };
   const res = await listTypes(p);

@@ -5,6 +5,7 @@ import { A, Badge, PageHeader, Pager, Skeleton, Table } from "@/components/ui";
 import { listObjects, seasonsAndAreas, suggestions } from "@/lib/data";
 import { keep, str, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
+import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Objects" };
 
@@ -20,6 +21,7 @@ export default function Page({ searchParams }: PageProps<"/objects">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireUser();
   const sp = await searchParams;
   const p = { q: str(sp, "q"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { name: str(sp, "name") } };
   const [res, opts, sug] = await Promise.all([listObjects(p), seasonsAndAreas(), suggestions("find_object", ["object_name"])]);
