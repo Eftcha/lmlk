@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue } from "@/components/app-ui";
-import { historyOf, photosFor, relationsFor, RELATION_LABEL } from "@/lib/data";
+import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue, type PhotoItem } from "@/components/app-ui";
+import { historyOf, relationsFor, RELATION_LABEL } from "@/lib/data";
 import { currentUser } from "@/lib/auth";
 import { can, type Entity } from "@/lib/permissions";
 import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
@@ -12,8 +12,8 @@ import { hrefForCode } from "@/lib/urls";
 type Row = Record<string, unknown>;
 
 /** All field sections of a record, with references in text turned into links. */
-export async function RecordSections({ entity, row, ctx, only, skip }: {
-  entity: EntityKey; row: Row; ctx: RefContext; only?: string[]; skip?: string[];
+export async function RecordSections({ entity, row, ctx, only, skip, editable = false }: {
+  entity: EntityKey; row: Row; ctx: RefContext; only?: string[]; skip?: string[]; editable?: boolean;
 }) {
   const def = ENTITIES[entity];
   const links = await linkTexts(
@@ -23,19 +23,19 @@ export async function RecordSections({ entity, row, ctx, only, skip }: {
     <>
       {sections(def)
         .filter(([name]) => (!only || only.includes(name)) && !skip?.includes(name))
-        // Sections with nothing recorded are left out; the Edit form still shows every field.
-        .filter(([, fields]) => fields.some((f) => formatValue(f, row[f.col]) !== ""))
+        // For viewers, sections with nothing recorded are left out; editors see them, to fill in.
+        .filter(([, fields]) => editable ? fields.some((f) => !f.readOnly || formatValue(f, row[f.col]) !== "") : fields.some((f) => formatValue(f, row[f.col]) !== ""))
         .map(([name, fields]) => (
           <Section key={name} title={name}>
-            <FieldGrid fields={fields} row={row} links={links} />
+            <FieldGrid fields={fields} row={row} links={links} editable={editable} />
           </Section>
         ))}
     </>
   );
 }
 
-export async function Photos({ entityType, id }: { entityType: string; id: string }) {
-  const photos = await photosFor(entityType, id);
+/** The Images tab, from photos the page already loaded. */
+export function ImagesPanel({ photos }: { photos: PhotoItem[] }) {
   const attached = photos.filter((p) => p.file_status === "attached").length;
   return (
     <Section title="Images" aside={`${attached} attached${photos.length > attached ? `, ${photos.length - attached} not attached yet` : ""}`}>
@@ -68,7 +68,7 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
                       {rs.map((r, i) =>
                         r.target ? (
                           <span key={i}>
-                            <A href={hrefForCode(String(r.target))}>{String(r.target).replace(/^AZK\//, "")}</A>
+                            <A preview href={hrefForCode(String(r.target))}>{String(r.target).replace(/^AZK\//, "")}</A>
                             {r.is_uncertain ? "?" : ""}
                             {r.raw_text ? <span className="ml-1 text-xs text-muted-foreground" title="Written in FileMaker as">({String(r.raw_text)})</span> : null}
                           </span>
@@ -94,7 +94,7 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
                     <dd className="flex flex-wrap gap-x-3 gap-y-1">
                       {rs.map((r, i) => (
                         <span key={i}>
-                          <A href={hrefForCode(String(r.source))}>{String(r.source).replace(/^AZK\//, "")}</A>
+                          <A preview href={hrefForCode(String(r.source))}>{String(r.source).replace(/^AZK\//, "")}</A>
                           {r.is_uncertain ? "?" : ""}
                         </span>
                       ))}
@@ -112,7 +112,7 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
 
 export async function History({ entity, id }: { entity: EntityKey; id: string }) {
   const rows = await historyOf(entity, id);
-  if (!rows.length) return null;
+  if (!rows.length) return <Empty>No changes made in Tellbook yet. Records imported from FileMaker start here.</Empty>;
   const def = ENTITIES[entity];
   const label = (col: string) => def.fields.find((f) => f.col === col)?.label ?? col;
   const fmt = (col: string, v: unknown) => {
@@ -120,23 +120,25 @@ export async function History({ entity, id }: { entity: EntityKey; id: string })
     return v == null || v === "" ? "(empty)" : fd ? formatValue(fd, v) : String(v);
   };
   return (
-    <Section title="Change history">
-      <ul className="space-y-1 text-sm">
-        {rows.map((r, i) => r.field_name == null ? (
-          <li key={i} className="flex flex-wrap gap-x-2">
-            <span className="text-muted-foreground">{String(r.server_time).slice(0, 16)}</span>
-            <span className="font-medium">Record {String(r.new_value ?? "changed")}</span>
-          </li>
-        ) : (
-          <li key={i} className="flex flex-wrap gap-x-2">
-            <span className="text-muted-foreground">{String(r.server_time).slice(0, 16)}</span>
-            <span className="font-medium">{label(String(r.field_name))}</span>
-            <span className="text-muted-foreground line-through">{fmt(String(r.field_name), r.old_value).slice(0, 80)}</span>
-            <span>→ {fmt(String(r.field_name), r.new_value).slice(0, 80)}</span>
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <ol className="relative space-y-3 border-l pl-4 text-sm">
+      {rows.map((r, i) => (
+        <li key={i} className="relative">
+          <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-primary" />
+          <div className="text-xs text-muted-foreground">
+            {String(r.server_time).slice(0, 16)}{r.who ? ` · ${String(r.who)}` : ""}
+          </div>
+          {r.field_name == null ? (
+            <div className="font-medium">Record {String(r.new_value ?? "changed")}</div>
+          ) : (
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-medium">{label(String(r.field_name))}</span>
+              <span className="text-muted-foreground line-through">{fmt(String(r.field_name), r.old_value).slice(0, 80)}</span>
+              <span>→ {fmt(String(r.field_name), r.new_value).slice(0, 80)}</span>
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 

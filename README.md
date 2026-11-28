@@ -92,6 +92,14 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
 - Desktop: collapsible sidebar. Tablets and phones: top bar plus a bottom tab bar; buttons grow to 44 px on touch screens.
 - **Ctrl+K** (or `/`) opens the command palette: type `12/W1/L105`, `L105`, `50083`, `50083/1`, a type code or a word.
 - Saving or creating a record shows a short confirmation at the top of the screen.
+- Record pages (`src/components/record-shell.tsx`): a header that stays in view, tabs (Details · Stratigraphy ·
+  Baskets · Objects · Images · History, depending on the record; the open tab is kept in the address, e.g. `#baskets`),
+  and a side column with the summary and first images.
+- Editors can click any value to change it in place (Enter saves, Ctrl+Enter in long text, Esc cancels); empty fields
+  appear as "+ Field" buttons. Same checks, history and overwrite protection as the full Edit form.
+- Photos open in a full-screen viewer: arrows or swipe to move, click to zoom and drag to pan, download the original.
+- References (in text, stratigraphy, summaries) open the record's card in a side panel; links in a card stack with Back.
+  Ctrl/⌘-click opens the full page instead.
 
 ## Record screens
 

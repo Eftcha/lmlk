@@ -238,6 +238,7 @@ export async function suggestions(table: string, cols: string[]): Promise<Record
 }
 
 export async function historyOf(entityType: string, id: string) {
-  return rows(`SELECT field_name, old_value, new_value, server_time FROM change_log
-               WHERE entity_type = ? AND entity_id = ? ORDER BY id DESC LIMIT 50`, [entityType, id]);
+  return rows(`SELECT c.field_name, c.old_value, c.new_value, c.server_time, u.display_name who
+               FROM change_log c LEFT JOIN app_user u ON u.id = c.user_id
+               WHERE c.entity_type = ? AND c.entity_id = ? ORDER BY c.id DESC LIMIT 100`, [entityType, id]);
 }

@@ -1,11 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { badgeVariants } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton as UiSkeleton } from "@/components/ui/skeleton";
+import { EditableField, EmptyFields } from "@/components/record-edit";
+import { Gallery } from "@/components/gallery";
+import { PreviewLink } from "@/components/preview";
 import type { FieldDef } from "@/lib/entities";
+import { inputValue } from "@/lib/field-values";
 import { fmtBool, fmtDate, fmtNum, fmtStatus, STATUS_LABEL } from "@/lib/format";
 import type { Segment } from "@/lib/refs";
 
@@ -79,10 +83,10 @@ export function RefText({ segments }: { segments: Segment[] }) {
         !("href" in s) ? (
           <span key={i}>{s.text}</span>
         ) : s.href ? (
-          <Link key={i} href={s.href} className="font-medium text-link underline decoration-link/30 underline-offset-2 hover:decoration-link" title={s.note}>
+          <PreviewLink key={i} href={s.href} className="font-medium text-link underline decoration-link/30 underline-offset-2 hover:decoration-link" title={s.note}>
             {s.text}
             {s.note && <sup className="ml-0.5 text-[10px] text-muted-foreground">{s.note.replace("season ", "")}</sup>}
-          </Link>
+          </PreviewLink>
         ) : (
           <span key={i} className="underline decoration-muted-foreground/60 decoration-dotted underline-offset-2" title={s.note}>
             {s.text}
@@ -103,23 +107,35 @@ export function formatValue(fd: FieldDef, v: unknown): string {
   }
 }
 
-/** Grid of label/value pairs; empty values are hidden unless showEmpty. */
-export function FieldGrid({ fields, row, links = {}, showEmpty = false }: {
-  fields: FieldDef[]; row: Record<string, unknown>; links?: Record<string, Segment[]>; showEmpty?: boolean;
+/**
+ * Grid of label/value pairs. Empty values are hidden; with `editable`, filled values can be
+ * clicked to edit in place and empty ones are offered as small "+ Field" buttons.
+ */
+export function FieldGrid({ fields, row, links = {}, editable = false }: {
+  fields: FieldDef[]; row: Record<string, unknown>; links?: Record<string, Segment[]>; editable?: boolean;
 }) {
-  const shown = fields.filter((fd) => showEmpty || formatValue(fd, row[fd.col]) !== "");
-  if (!shown.length) return <Empty>Nothing recorded.</Empty>;
+  const filled = fields.filter((fd) => formatValue(fd, row[fd.col]) !== "");
+  const empty = editable ? fields.filter((fd) => !fd.readOnly && formatValue(fd, row[fd.col]) === "") : [];
+  if (!filled.length && !empty.length) return <Empty>Nothing recorded.</Empty>;
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-      {shown.map((fd) => (
-        <div key={fd.col} className={fd.wide || fd.type === "textarea" ? "sm:col-span-2 lg:col-span-3" : ""}>
-          <dt className="text-xs font-medium text-muted-foreground">{fd.label}</dt>
-          <dd className={cn("mt-1 whitespace-pre-line text-sm leading-relaxed", (fd.type === "decimal" || fd.type === "int") && "tabular-nums")}>
-            {fd.type === "status" ? <StatusBadge status={row[fd.col]} label /> : links[fd.col] ? <RefText segments={links[fd.col]} /> : formatValue(fd, row[fd.col]) || <span className="text-muted-foreground">—</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="space-y-4">
+      {filled.length > 0 && (
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filled.map((fd) => {
+            const display = fd.type === "status" ? <StatusBadge status={row[fd.col]} label /> : links[fd.col] ? <RefText segments={links[fd.col]} /> : formatValue(fd, row[fd.col]);
+            return (
+              <div key={fd.col} className={fd.wide || fd.type === "textarea" ? "sm:col-span-2 lg:col-span-3" : ""}>
+                <dt className="text-xs font-medium text-muted-foreground">{fd.label}</dt>
+                <dd className={cn("mt-1 whitespace-pre-line text-sm leading-relaxed", (fd.type === "decimal" || fd.type === "int") && "tabular-nums")}>
+                  {editable && !fd.readOnly ? <EditableField fd={fd} raw={inputValue(fd, row[fd.col])}>{display}</EditableField> : display}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+      {empty.length > 0 && <EmptyFields fields={empty} />}
+    </div>
   );
 }
 
@@ -168,9 +184,10 @@ export function Table<T>({ rows, columns, rowKey, empty = "No records." }: {
   );
 }
 
-/** Link to a record; record codes are set in the monospace face. */
-export function A({ href, children, code = true }: { href: string | null | undefined; children: ReactNode; code?: boolean }) {
+/** Link to a record; record codes are set in the monospace face. `preview` opens the side-panel card. */
+export function A({ href, children, code = true, preview = false }: { href: string | null | undefined; children: ReactNode; code?: boolean; preview?: boolean }) {
   if (!href) return <span className={code ? "code" : undefined}>{children}</span>;
+  if (preview) return <PreviewLink href={href} className={cn("font-medium text-link hover:underline", code && "code")}>{children}</PreviewLink>;
   return (
     <Link href={href} className={cn("font-medium text-link hover:underline", code && "code")}>
       {children}
@@ -182,33 +199,7 @@ export function A({ href, children, code = true }: { href: string | null | undef
 export type PhotoItem = { id: string; file_status: string; kind: string; original_name: string | null; photo_ref: string | null; width_px: number | null; height_px: number | null };
 
 export function PhotoGrid({ photos }: { photos: PhotoItem[] }) {
-  if (!photos.length) return <Empty>No images.</Empty>;
-  return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {photos.map((p) =>
-        p.file_status === "attached" ? (
-          <li key={p.id} className="group overflow-hidden rounded-lg border bg-muted/40">
-            <a href={`/media/${p.id}/web`} target="_blank" rel="noreferrer" title="Open large" className="relative block">
-              {/* eslint-disable-next-line @next/next/no-img-element -- served by our own /media route */}
-              <img src={`/media/${p.id}/thumb`} alt={p.original_name ?? ""} loading="lazy" className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
-              <Maximize2 className="absolute right-2 top-2 size-4 rounded bg-background/80 p-0.5 opacity-0 transition-opacity group-hover:opacity-100" />
-              {p.kind !== "photo" && <Badge tone="primary" className="absolute left-2 top-2 capitalize">{p.kind}</Badge>}
-            </a>
-            <div className="flex items-center justify-between gap-2 border-t bg-card px-2 py-1.5 text-xs">
-              <span className="truncate" title={p.original_name ?? ""}>{p.original_name}</span>
-              <a className="shrink-0 text-muted-foreground hover:text-foreground hover:underline" href={`/media/${p.id}/orig`} target="_blank" rel="noreferrer">original</a>
-            </div>
-          </li>
-        ) : (
-          <li key={p.id} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground" title="Photo name from FileMaker; the file is not attached yet">
-            <ImageOff className="size-5 opacity-60" />
-            <span>Not attached yet</span>
-            <span className="code break-all">{p.photo_ref}</span>
-          </li>
-        ),
-      )}
-    </ul>
-  );
+  return <Gallery photos={photos} />;
 }
 
 // ------------------------------------------------------------------ list pages

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { CommandMenu, SearchButton } from "@/components/command-menu";
 import { FlashToast } from "@/components/flash-toast";
 import { BottomTabs, BottomTabsFallback, SidebarNav, SidebarNavFallback } from "@/components/nav-links";
+import { PreviewProvider } from "@/components/preview";
 import { Logo, Sidebar } from "@/components/sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
@@ -9,6 +10,7 @@ import { UserMenu } from "@/components/user-menu";
 // The signed-in app: sidebar on desktop; top bar + bottom tabs on tablets and phones.
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
+    <PreviewProvider>
     <div className="flex min-h-dvh">
       <Sidebar
         nav={<Suspense fallback={<SidebarNavFallback />}><SidebarNav /></Suspense>}
@@ -33,5 +35,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <CommandMenu />
       <Suspense fallback={null}><FlashToast /></Suspense>
     </div>
+    </PreviewProvider>
   );
 }
