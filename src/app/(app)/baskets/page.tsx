@@ -25,19 +25,19 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
   await requireUser();
   const sp = await searchParams;
   const p = { q: str(sp, "q"), sort: str(sp, "sort"), dir: str(sp, "dir"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"),
-    extra: { content: str(sp, "content"), status: str(sp, "status") } };
+    extra: { content: str(sp, "content"), status: str(sp, "status"), nolocus: str(sp, "nolocus"), dups: str(sp, "dups") } };
   const [res, opts, sug] = await Promise.all([listBaskets(p), seasonsAndAreas(), suggestions("basket", ["content"])]);
-  const kept = keep(sp, ["q", "season", "area", "content", "status", "sort", "dir"]);
+  const kept = keep(sp, ["q", "season", "area", "content", "status", "nolocus", "dups", "sort", "dir"]);
   return (
     <>
-      <FilterBar sort={{ sort: p.sort, dir: p.dir }} path="/baskets" q={p.q} placeholder="Basket number, locus, comment…" selects={[
+      <FilterBar sort={{ sort: p.sort, dir: p.dir }} flags={[{ name: "nolocus", label: "No locus", on: p.extra.nolocus === "1" }, { name: "dups", label: "Number used twice", on: p.extra.dups === "1" }]} path="/baskets" q={p.q} placeholder="Basket number, locus, comment…" selects={[
         { name: "season", label: "Season", options: opts.seasons, value: p.season },
         { name: "area", label: "Area", options: opts.areas, value: p.area },
         { name: "content", label: "Content", options: sug.content.slice(0, 40), value: p.extra.content },
         { name: "status", label: "Status", options: Object.keys(STATUS_LABEL), value: p.extra.status },
       ]} />
       <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
-      <Table rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "content", "status"]) }} columns={[
+      <Table rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "content", "status", "nolocus", "dups"]) }} columns={[
         { label: "Basket", sortKey: "basket", cell: (r) => (
           <>
             <A href={href.basket(String(r.basket_no), Number(r.dup_no))}>{String(r.basket_no)}</A>

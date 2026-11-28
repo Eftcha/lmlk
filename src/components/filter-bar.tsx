@@ -9,11 +9,15 @@ const field =
   "h-9 rounded-lg border border-input bg-background px-2.5 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 pointer-coarse:h-11";
 
 /** A plain GET form, so filters live in the address and can be bookmarked or shared. */
-export function FilterBar({ path, q, placeholder, selects, sort }: {
-  path: string; q?: string; placeholder: string; selects: Select[]; sort?: { sort?: string; dir?: string };
+/** Yes/no filters reached from links (e.g. "Baskets with no locus"): shown as chips, kept when filtering. */
+type Flag = { name: string; label: string; on: boolean };
+
+export function FilterBar({ path, q, placeholder, selects, sort, flags = [] }: {
+  path: string; q?: string; placeholder: string; selects: Select[]; sort?: { sort?: string; dir?: string }; flags?: Flag[];
 }) {
-  const active = selects.filter((s) => s.value);
-  const keepSort = Object.entries(sort ?? {}).filter(([, v]) => v) as [string, string][];
+  const onFlags = flags.filter((f) => f.on);
+  const active = [...selects.filter((s) => s.value), ...onFlags.map((f) => ({ name: f.name, label: f.label, options: [], value: "1" }))];
+  const keepSort = [...Object.entries(sort ?? {}).filter(([, v]) => v), ...onFlags.map((f) => [f.name, "1"])] as [string, string][];
   return (
     <div className="space-y-2">
       <form action={path} className="flex flex-wrap items-end gap-2">
@@ -39,7 +43,10 @@ export function FilterBar({ path, q, placeholder, selects, sort }: {
       {(active.length > 0 || q) && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {q && <Chip label={`“${q}”`} href={hrefWithout(path, q, selects, "q", keepSort)} />}
-          {active.map((s) => <Chip key={s.name} label={`${s.label}: ${s.value}`} href={hrefWithout(path, q, selects, s.name, keepSort)} />)}
+          {active.map((s) => (
+            <Chip key={s.name} label={s.options.length ? `${s.label}: ${s.value}` : s.label}
+              href={hrefWithout(path, q, selects, s.name, keepSort.filter(([k]) => k !== s.name))} />
+          ))}
           <Link href={path} className="ml-1 text-muted-foreground hover:text-foreground hover:underline">Clear all</Link>
         </div>
       )}

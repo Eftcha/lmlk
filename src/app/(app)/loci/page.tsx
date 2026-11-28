@@ -25,16 +25,16 @@ export default function Page({ searchParams }: PageProps<"/loci">) {
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
   await requireUser();
   const sp = await searchParams;
-  const p = { q: str(sp, "q"), sort: str(sp, "sort"), dir: str(sp, "dir"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page") };
+  const p = { q: str(sp, "q"), sort: str(sp, "sort"), dir: str(sp, "dir"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { nophase: str(sp, "nophase") } };
   const [res, opts] = await Promise.all([listLoci(p), seasonsAndAreas()]);
   return (
     <>
-      <FilterBar sort={{ sort: p.sort, dir: p.dir }} path="/loci" q={p.q} placeholder="Code, type, phase, period, description…" selects={[
+      <FilterBar sort={{ sort: p.sort, dir: p.dir }} flags={[{ name: "nophase", label: "No phase", on: p.extra.nophase === "1" }]} path="/loci" q={p.q} placeholder="Code, type, phase, period, description…" selects={[
         { name: "season", label: "Season", options: opts.seasons, value: p.season },
         { name: "area", label: "Area", options: opts.areas, value: p.area },
       ]} />
-      <Pager page={res.page} pages={res.pages} total={res.total} params={keep(sp, ["q", "season", "area", "sort", "dir"])} />
-      <Table rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area"]) }} columns={[
+      <Pager page={res.page} pages={res.pages} total={res.total} params={keep(sp, ["q", "season", "area", "nophase", "sort", "dir"])} />
+      <Table rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "nophase"]) }} columns={[
         { label: "", cell: (r) => <Thumb id={r.thumb} />, className: "w-12" },
         { label: "Locus", sortKey: "locus", cell: (r) => <A href={href.locus(Number(r.season_code), String(r.area_code), Number(r.locus_no))}>{String(r.code)}</A> },
         { label: "Square", sortKey: "square", cell: (r) => r.square as string },
@@ -46,7 +46,7 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
         { label: "Status", sortKey: "status", cell: (r) => <StatusBadge status={r.status} /> },
         { label: "Description", cell: (r) => <span className="line-clamp-2 max-w-md text-muted-foreground">{r.description as string}</span> },
       ]} />
-      <Pager page={res.page} pages={res.pages} total={res.total} params={keep(sp, ["q", "season", "area", "sort", "dir"])} />
+      <Pager page={res.page} pages={res.pages} total={res.total} params={keep(sp, ["q", "season", "area", "nophase", "sort", "dir"])} />
     </>
   );
 }

@@ -14,7 +14,7 @@ export const SESSION_COOKIE = "azk_session";
 const SESSION_DAYS = 30; // tablets in the field stay signed in for a season's month
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export type User = { id: string; email: string; name: string; role: Role };
+export type User = { id: string; email: string; name: string; role: Role; homeArea: string | null };
 
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
@@ -33,7 +33,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
   if (!token) return null;
   const id = sha256(token);
   const [[row]] = await db().query<RowDataPacket[]>(
-    `SELECT u.id, u.email, u.display_name name, u.role, s.last_seen_at
+    `SELECT u.id, u.email, u.display_name name, u.role, u.home_area, s.last_seen_at
        FROM user_session s JOIN app_user u ON u.id = s.user_id
       WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP(3) AND u.is_active`, [id]);
   if (!row) return null;
@@ -43,7 +43,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
       "UPDATE user_session SET last_seen_at = CURRENT_TIMESTAMP(3), expires_at = CURRENT_TIMESTAMP(3) + INTERVAL ? DAY WHERE id = ?",
       [SESSION_DAYS, id]);
   }
-  return { id: row.id, email: row.email, name: row.name, role: row.role as Role };
+  return { id: row.id, email: row.email, name: row.name, role: row.role as Role, homeArea: (row.home_area as string | null) ?? null };
 });
 
 /** For pages: send people who are not signed in to the sign-in page. */

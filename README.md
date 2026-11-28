@@ -101,6 +101,14 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
 - References (in text, stratigraphy, summaries) open the record's card in a side panel; links in a card stack with Back.
   Ctrl/⌘-click opens the full page instead.
 
+## Overview (home page)
+
+Built around the current season and the person's own area (chosen with "Area ▾"; saved on their account,
+`app_user.home_area`, migration 0003): open loci in that area with "+ Basket", season totals, baskets per day,
+"Needs attention" counts that link to filtered lists (`?nolocus=1`, `?nophase=1`, `?status=W`, `?dups=1`),
+latest finds with photos, and recent changes (Everyone / Mine). Server details and the import review summary
+are on the admin-only **System** page (account menu).
+
 ## Record screens
 
 - Lists: `/loci`, `/features`, `/baskets`, `/objects`, `/types`, `/botany`, with search, season/area filters and paging.

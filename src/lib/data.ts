@@ -47,6 +47,10 @@ const like = (q?: string) => `%${(q ?? "").trim()}%`;
 function filt(col: string, v?: string): [string, unknown[]] {
   return v ? [`${col} = ?`, [v]] : ["", []];
 }
+/** A yes/no filter from the address (?nolocus=1): adds a fixed condition, never user text. */
+function flag(on: string | undefined, condition: string): [string, unknown[]] {
+  return on === "1" ? [condition, []] : ["", []];
+}
 function search(cols: string[], q?: string): [string, unknown[]] {
   if (!q?.trim()) return ["", []];
   return [cols.map((c) => `${c} LIKE ?`).join(" OR "), cols.map(() => like(q))];
@@ -65,7 +69,8 @@ export function listLoci(p: ListParams) {
      LEFT(l.description, 140) description, (SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id) baskets,
      (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='locus' AND ml.entity_id = l.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
     "locus l",
-    [filt("l.season_code", p.season), filt("l.area_code", p.area), search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)],
+    [filt("l.season_code", p.season), filt("l.area_code", p.area), flag(p.extra?.nophase, "l.phase IS NULL OR l.phase = ''"),
+     search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)],
     orderBy({ locus: LOCUS_CODE, square: [["l.square", "t"]], type: [["l.locus_type", "t"]], phase: [["l.phase", "t"]], period: [["l.period", "t"]],
       opened: [["l.date_open", "n"]], status: [["l.status", "t"]], baskets: [["(SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id)", "r"]] }, p,
       "l.season_code DESC, l.area_code, l.locus_no"),
@@ -95,6 +100,8 @@ export function listBaskets(p: ListParams) {
      (SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id) readings`,
     "basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id",
     [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("b.content", p.extra?.content), filt("b.status", p.extra?.status),
+     flag(p.extra?.nolocus, "b.locus_id IS NULL"),
+     flag(p.extra?.dups, "b.basket_no IN (SELECT basket_no FROM (SELECT basket_no FROM basket WHERE dup_no > 0) d)"),
      search(["b.basket_no", "l.code", "b.comment", "b.content", "b.square"], p.q)],
     orderBy({ basket: [["b.basket_no + 0", "n"], ["b.basket_no", "t"]], locus: LOCUS_CODE, date: [["b.basket_date", "n"]], content: [["b.content", "t"]],
       status: [["b.status", "t"]], from: [["b.from_level", "n"]], level: [["b.to_level", "n"]], parent: [["p.basket_no + 0", "n"]] }, p,
