@@ -144,7 +144,9 @@ Railway runs three services: the app (from GitHub), **MySQL**, and a **Bucket** 
 
 1. In Railway, create a project, then **+ Create → Database → MySQL** and **+ Create → Bucket**.
 2. **+ Create → GitHub Repo** and pick this repository. Railway reads `railway.json`:
-   it builds the app, runs `npm run db:migrate` before each deploy, and checks `/api/health`.
+   it builds the app and checks `/api/health`. `npm start` applies any new migrations before the app starts
+   (deploy log: "Database is up to date." or "… migration(s) applied."); if one fails, the new version does not
+   start and Railway keeps the previous one running.
 3. On the web service → **Settings → Networking → Generate Domain** to get its public address.
 4. On the web service → **Variables** (`Bucket` / `MySQL` = the services' names in your project):
 
