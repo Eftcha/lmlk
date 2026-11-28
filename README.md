@@ -139,13 +139,50 @@ Results and the review list are described in [docs/schema-design.md §6a](docs/s
 
 ## Deploy on Railway (first time)
 
-1. In Railway, create a project, then **+ Create → Database → MySQL**.
+Railway runs three services: the app (from GitHub), **MySQL**, and a **Bucket** for the images
+(about 9 GB; the app checks sign-in, then hands the browser a one-hour link to the file).
+
+1. In Railway, create a project, then **+ Create → Database → MySQL** and **+ Create → Bucket**.
 2. **+ Create → GitHub Repo** and pick this repository. Railway reads `railway.json`:
    it builds the app, runs `npm run db:migrate` before each deploy, and checks `/api/health`.
-3. On the new web service → **Variables**, add `DATABASE_URL` with the value `${{MySQL.MYSQL_URL}}`.
-4. On the web service → **Settings → Networking → Generate Domain** to get a public address.
+3. On the web service → **Settings → Networking → Generate Domain** to get its public address.
+4. On the web service → **Variables** (`Bucket` / `MySQL` = the services' names in your project):
 
-Every push to the `main` branch then deploys automatically.
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | `${{MySQL.MYSQL_URL}}` |
+   | `APP_URL` | `https://<the generated domain>` |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google console (same as `.env.local`) |
+   | `S3_BUCKET` | `${{Bucket.BUCKET}}` |
+   | `S3_ENDPOINT` | `${{Bucket.ENDPOINT}}` |
+   | `S3_REGION` | `${{Bucket.REGION}}` |
+   | `S3_ACCESS_KEY_ID` | `${{Bucket.ACCESS_KEY_ID}}` |
+   | `S3_SECRET_ACCESS_KEY` | `${{Bucket.SECRET_ACCESS_KEY}}` |
+
+   Never set `ALLOW_DEV_LOGIN` on Railway. If the first deploy failed because these were not set yet,
+   press **Deploy** (or **Redeploy**) on the web service once they are.
+5. In the Google console → the OAuth client → add the redirect URI `https://<the generated domain>/auth/google/callback`.
+6. Wait for the deploy to finish (it creates the empty tables), then copy the data from this PC.
+   Create `azekah-web\.env.railway` (never committed) with:
+   ```
+   RAILWAY_DATABASE_URL=<MySQL service → Variables → MYSQL_PUBLIC_URL>
+   S3_BUCKET=<Bucket → Credentials: bucket name>
+   S3_ENDPOINT=<…endpoint>
+   S3_REGION=<…region>
+   S3_ACCESS_KEY_ID=<…access key id>
+   S3_SECRET_ACCESS_KEY=<…secret access key>
+   ```
+   Then, with the local MySQL running:
+   ```powershell
+   npm run railway:copy-db          # all records, images' records and the team list (about 40 MB)
+   npm run railway:upload-media     # the image files; safe to stop and run again, it skips what is there
+   ```
+   `railway:copy-db` refuses to run if Railway already has records (`--force` overwrites matching rows),
+   or if the two databases are on different migrations (deploy first). `railway:upload-media -- --dry` only counts.
+7. Open the domain and sign in with Google.
+
+Every push to the `main` branch then deploys automatically. After go-live, Railway is the real database:
+do not run `db:load` or `railway:copy-db` against it again.
 
 ## Changing the database
 

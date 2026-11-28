@@ -14,9 +14,13 @@
     "db:build-import": "python -I db/import_fm.py",
     "db:load": "node --env-file-if-exists=.env.local scripts/load-sql.mjs",
     "db:import-images": "node --env-file-if-exists=.env.local scripts/import-images.mjs",
-    "user:add": "node --env-file-if-exists=.env.local scripts/add-user.mjs"
+    "user:add": "node --env-file-if-exists=.env.local scripts/add-user.mjs",
+    "railway:copy-db": "node --env-file=.env.local --env-file=.env.railway scripts/copy-db.mjs",
+    "railway:upload-media": "node --env-file=.env.railway scripts/upload-media.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/s3-request-presigner": "^3.1179.0",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
