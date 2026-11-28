@@ -4,8 +4,7 @@
 //   npm run railway:upload-media            (reads .env.railway: S3_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)
 //   npm run railway:upload-media -- --dry   (only counts what would be uploaded)
 //   npm run railway:upload-media -- --parallel=64   (files sent at once; default 32)
-import { createReadStream } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -67,26 +66,58 @@ if (dry || !todo.length) process.exit(0);
 
 let done = 0, sent = 0, failed = 0;
 const started = Date.now();
-let next = 0;
+let next = 0, shown = 0;
 // Many small files: the wait per request, not the line speed, limits the rate, so send many at once.
 const parallel = Number(process.argv.find((a) => a.startsWith("--parallel="))?.slice(11)) || 32;
+// Large files share the upload line: only a few at once, or each gets too slow and the connection drops.
+const BIG = 5e6;
+let bigFree = 4;
+const bigWaiting = [];
+const takeBig = () => (bigFree > 0 ? (bigFree--, Promise.resolve()) : new Promise((r) => bigWaiting.push(r)));
+const giveBig = () => { const w = bigWaiting.shift(); if (w) w(); else bigFree++; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function upload(f) {
+  // Sent from memory (not streamed from disk) so a dropped connection can be retried.
+  const Body = await readFile(f.full);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await s3.send(new PutObjectCommand({
+        Bucket, Key: f.key, Body, ContentLength: f.size,
+        ContentType: TYPES[path.extname(f.key).toLowerCase()] ?? "application/octet-stream",
+      }));
+      return;
+    } catch (e) {
+      if (attempt >= 4) throw e;
+      await sleep(3000 * attempt);
+    }
+  }
+}
+
+function progress(force = false) {
+  if (!force && Date.now() - shown < 2000) return;
+  shown = Date.now();
+  const s = (Date.now() - started) / 1000;
+  process.stdout.write(`\r  ${done}/${todo.length} files, ${(sent / 1e9).toFixed(2)} of ${(bytes / 1e9).toFixed(2)} GB, ${(sent / 1e6 / s).toFixed(1)} MB/s, ${failed} failed   `);
+}
+
 await Promise.all(Array.from({ length: parallel }, async () => {
   while (next < todo.length) {
     const f = todo[next++];
+    const big = f.size > BIG;
+    if (big) await takeBig();
     try {
-      await s3.send(new PutObjectCommand({
-        Bucket, Key: f.key, Body: createReadStream(f.full), ContentLength: f.size,
-        ContentType: TYPES[path.extname(f.key).toLowerCase()] ?? "application/octet-stream",
-      }));
+      await upload(f);
       sent += f.size;
     } catch (e) {
       failed++;
-      console.error(`\n  failed ${f.key}: ${e.message}`);
+      console.error(`\n  failed ${f.key}: ${e.message.split("\n")[0]}`);
+    } finally {
+      if (big) giveBig();
     }
-    if (++done % 200 === 0 || done === todo.length) {
-      const s = (Date.now() - started) / 1000;
-      process.stdout.write(`\r  ${done}/${todo.length} files, ${(sent / 1e9).toFixed(2)} GB, ${(sent / 1e6 / s).toFixed(1)} MB/s   `);
-    }
+    done++;
+    progress();
   }
 }));
+progress(true);
 console.log(`\nDone: ${done - failed} uploaded, ${failed} failed${failed ? " — run again to retry them" : ""}.`);
