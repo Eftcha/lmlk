@@ -1,5 +1,6 @@
 import "server-only";
 import path from "node:path";
+export { isUuid } from "@/lib/ids";
 
 // Local file storage for images (MEDIA_DIR, default ../media-store next to the app folder).
 // Layout, written by scripts/import-images.mjs:
@@ -11,12 +12,11 @@ export const VARIANTS = ["thumb", "web", "orig"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 export function mediaDir(): string {
-  return path.resolve(process.env.MEDIA_DIR ?? path.join(process.cwd(), "..", "media-store"));
+  // Decided at run time, outside the app folder: not part of the build output.
+  return path.resolve(/*turbopackIgnore: true*/ process.env.MEDIA_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "..", "media-store"));
 }
 
 export function mediaFile(id: string, variant: Variant, storageKey: string | null): string | null {
-  if (variant === "orig") return storageKey ? path.join(mediaDir(), storageKey) : null;
-  return path.join(mediaDir(), variant, id.slice(0, 2), `${id}.jpg`);
+  if (variant === "orig") return storageKey ? path.join(/*turbopackIgnore: true*/ mediaDir(), storageKey) : null;
+  return path.join(/*turbopackIgnore: true*/ mediaDir(), variant, id.slice(0, 2), `${id}.jpg`);
 }
-
-export const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);

@@ -52,7 +52,20 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
 2. `npm run db:import-images` stores the files in `MEDIA_DIR` (default `..\media-store`), makes web-size and
    thumbnail copies (BMP/WMF are converted with Windows' own image tools first), and links them to the records.
    Run it again after every `npm run db:load`; files already processed are skipped.
-3. Open http://localhost:3000/records to look up a record and see its images.
+3. Open any locus, feature, basket or object to see its images.
+
+## Record screens
+
+- Lists: `/loci`, `/features`, `/baskets`, `/objects`, `/types`, `/botany`, with search, season/area filters and paging.
+  Filters live in the address, so a filtered list can be bookmarked or shared.
+- Records: `/loci/12/W1/100`, `/features/12/W1/506`, `/baskets/50020`, `/objects/50020/1`, `/types/BL101a`.
+  A number used twice in FileMaker opens with `?dup=1` for the second record.
+- The "Go to" box in the header accepts `12/W1/L100`, `AZK/24/S1/F706`, `50083` (basket) and `50083/1` (object).
+- Locus, feature, basket and object numbers written inside text become links (docs/schema-design.md §5).
+- Editing: `/edit/<type>/<id>`, reached from the Edit button. There is no sign-in yet, so editing only works
+  where `EDITING_ENABLED=true` is set (it is in this PC's `.env.local`); keep it off on Railway until sign-in exists.
+  Each save records old and new values in `change_log` and is refused if someone else saved the record first.
+  Season, area and record numbers, stratigraphic relations, elevations, pottery readings and joins are not editable yet.
 Results and the review list are described in [docs/schema-design.md §6a](docs/schema-design.md).
 
 ## Deploy on Railway (first time)

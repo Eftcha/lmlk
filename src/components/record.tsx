@@ -1,0 +1,155 @@
+import Link from "next/link";
+import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue } from "@/components/ui";
+import { historyOf, photosFor, relationsFor, RELATION_LABEL } from "@/lib/data";
+import { editingEnabled } from "@/lib/editing";
+import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
+import { linkTexts } from "@/lib/refs";
+import type { RefContext } from "@/lib/refs-parse";
+import { hrefForCode } from "@/lib/urls";
+
+type Row = Record<string, unknown>;
+
+/** All field sections of a record, with references in text turned into links. */
+export async function RecordSections({ entity, row, ctx, only, skip }: {
+  entity: EntityKey; row: Row; ctx: RefContext; only?: string[]; skip?: string[];
+}) {
+  const def = ENTITIES[entity];
+  const links = await linkTexts(
+    def.fields.filter((f) => f.refs && row[f.col]).map((f) => ({ key: f.col, text: String(row[f.col]), ctx, bare: f.bare })),
+  );
+  return (
+    <>
+      {sections(def)
+        .filter(([name]) => (!only || only.includes(name)) && !skip?.includes(name))
+        .map(([name, fields]) => (
+          <Section key={name} title={name}>
+            <FieldGrid fields={fields} row={row} links={links} />
+          </Section>
+        ))}
+    </>
+  );
+}
+
+export async function Photos({ entityType, id }: { entityType: string; id: string }) {
+  const photos = await photosFor(entityType, id);
+  const attached = photos.filter((p) => p.file_status === "attached").length;
+  return (
+    <Section title="Images" aside={`${attached} attached${photos.length > attached ? `, ${photos.length - attached} not attached yet` : ""}`}>
+      <PhotoGrid photos={photos} />
+    </Section>
+  );
+}
+
+export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id: string }) {
+  const { own, incoming } = await relationsFor(kind, id);
+  const group = <T extends Row>(rows: T[]) => {
+    const m = new Map<string, T[]>();
+    for (const r of rows) m.set(String(r.relation), [...(m.get(String(r.relation)) ?? []), r]);
+    return [...m.entries()];
+  };
+  return (
+    <Section title="Stratigraphy">
+      {!own.length && !incoming.length ? (
+        <Empty>No stratigraphic relations recorded.</Empty>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <h3 className="mb-2 text-xs font-medium text-zinc-500">Recorded on this record</h3>
+            {!own.length ? <Empty>None.</Empty> : (
+              <dl className="space-y-1.5 text-sm">
+                {group(own).map(([rel, rs]) => (
+                  <div key={rel} className="flex gap-3">
+                    <dt className="w-28 shrink-0 text-zinc-500">{RELATION_LABEL[rel] ?? rel}</dt>
+                    <dd className="flex flex-wrap gap-x-3 gap-y-1">
+                      {rs.map((r, i) =>
+                        r.target ? (
+                          <span key={i}>
+                            <A href={hrefForCode(String(r.target))}>{String(r.target).replace(/^AZK\//, "")}</A>
+                            {r.is_uncertain ? "?" : ""}
+                            {r.raw_text ? <span className="ml-1 text-xs text-zinc-500" title="Written in FileMaker as">({String(r.raw_text)})</span> : null}
+                          </span>
+                        ) : (
+                          <span key={i} className="underline decoration-dotted decoration-zinc-400" title="Could not be matched to a record">
+                            {String(r.raw_text)}
+                          </span>
+                        ),
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+          <div>
+            <h3 className="mb-2 text-xs font-medium text-zinc-500">Recorded on other records, pointing here</h3>
+            {!incoming.length ? <Empty>None.</Empty> : (
+              <dl className="space-y-1.5 text-sm">
+                {group(incoming).map(([rel, rs]) => (
+                  <div key={rel} className="flex gap-3">
+                    <dt className="w-28 shrink-0 text-zinc-500">listed as {RELATION_LABEL[rel]?.toLowerCase() ?? rel} by</dt>
+                    <dd className="flex flex-wrap gap-x-3 gap-y-1">
+                      {rs.map((r, i) => (
+                        <span key={i}>
+                          <A href={hrefForCode(String(r.source))}>{String(r.source).replace(/^AZK\//, "")}</A>
+                          {r.is_uncertain ? "?" : ""}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+export async function History({ entity, id }: { entity: EntityKey; id: string }) {
+  const rows = await historyOf(entity, id);
+  if (!rows.length) return null;
+  const def = ENTITIES[entity];
+  const label = (col: string) => def.fields.find((f) => f.col === col)?.label ?? col;
+  const fmt = (col: string, v: unknown) => {
+    const fd = def.fields.find((f) => f.col === col);
+    return v == null || v === "" ? "(empty)" : fd ? formatValue(fd, v) : String(v);
+  };
+  return (
+    <Section title="Change history">
+      <ul className="space-y-1 text-sm">
+        {rows.map((r, i) => (
+          <li key={i} className="flex flex-wrap gap-x-2">
+            <span className="text-zinc-500">{String(r.server_time).slice(0, 16)}</span>
+            <span className="font-medium">{label(String(r.field_name))}</span>
+            <span className="text-zinc-500 line-through">{fmt(String(r.field_name), r.old_value).slice(0, 80)}</span>
+            <span>→ {fmt(String(r.field_name), r.new_value).slice(0, 80)}</span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+export function EditButton({ href }: { href: string }) {
+  if (!editingEnabled()) return null;
+  return <Link href={href} className={btn}>Edit</Link>;
+}
+
+export function DupNotice({ dup, copies, what }: { dup: number; copies: number; what: string }) {
+  if (copies < 2) return null;
+  return (
+    <Badge tone="amber">
+      {what} number used by {copies} records in FileMaker{dup ? ` — this is duplicate #${dup}` : " — this is the first"}
+    </Badge>
+  );
+}
+
+export function NotFound({ what }: { what: string }) {
+  return (
+    <div className="space-y-2">
+      <h1 className="text-xl font-semibold">{what} not found</h1>
+      <p className="text-sm text-zinc-500">Check the number, or search from the lists.</p>
+    </div>
+  );
+}

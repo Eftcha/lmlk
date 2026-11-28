@@ -1,0 +1,53 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { FilterBar, Thumb } from "@/components/filter-bar";
+import { A, Badge, PageHeader, Pager, Skeleton, Table } from "@/components/ui";
+import { listObjects, seasonsAndAreas, suggestions } from "@/lib/data";
+import { keep, str, type SP } from "@/lib/params";
+import { href, hrefForCode } from "@/lib/urls";
+
+export const metadata: Metadata = { title: "Objects" };
+
+export default function Page({ searchParams }: PageProps<"/objects">) {
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Objects" />
+      <Suspense fallback={<Skeleton />}>
+        <List searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function List({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const p = { q: str(sp, "q"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { name: str(sp, "name") } };
+  const [res, opts, sug] = await Promise.all([listObjects(p), seasonsAndAreas(), suggestions("find_object", ["object_name"])]);
+  const kept = keep(sp, ["q", "season", "area", "name"]);
+  return (
+    <>
+      <FilterBar path="/objects" q={p.q} placeholder="Object number, name, material, storage…" selects={[
+        { name: "season", label: "Season", options: opts.seasons, value: p.season },
+        { name: "area", label: "Area", options: opts.areas, value: p.area },
+        { name: "name", label: "Object", options: sug.object_name.slice(0, 80).sort(), value: p.extra.name },
+      ]} />
+      <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
+      <Table rows={res.rows} rowKey={(r) => String(r.id)} columns={[
+        { label: "", cell: (r) => <Thumb id={r.thumb} />, className: "w-12" },
+        { label: "Object", cell: (r) => (
+          <>
+            <A href={r.object_no ? href.object(String(r.object_no), Number(r.dup_no)) : null}>{String(r.object_no ?? "—")}</A>
+            {Number(r.dup_no) > 0 && <> <Badge tone="amber">duplicate #{String(r.dup_no)}</Badge></>}
+          </>
+        ) },
+        { label: "Name", cell: (r) => r.object_name as string },
+        { label: "Material", cell: (r) => r.material as string },
+        { label: "Type", cell: (r) => (r.type_code ? <A href={href.type(String(r.type_code))}>{String(r.type_code)}</A> : null) },
+        { label: "Period", cell: (r) => r.period as string },
+        { label: "Locus", cell: (r) => <A href={hrefForCode(r.locus as string)}>{r.locus as string}</A> },
+        { label: "Description", cell: (r) => <span className="line-clamp-2 max-w-sm text-zinc-600 dark:text-zinc-400">{r.description as string}</span> },
+      ]} />
+      <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
+    </>
+  );
+}

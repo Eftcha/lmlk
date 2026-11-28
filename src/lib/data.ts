@@ -1,0 +1,243 @@
+import "server-only";
+import type { RowDataPacket } from "mysql2/promise";
+import { db } from "@/lib/db";
+import type { PhotoItem } from "@/components/ui";
+
+type Row = RowDataPacket & Record<string, unknown>;
+export type ListParams = { q?: string; season?: string; area?: string; page?: string; extra?: Record<string, string | undefined> };
+export type ListResult = { rows: Row[]; total: number; page: number; pages: number };
+export const PAGE_SIZE = 50;
+
+async function rows(sql: string, args: unknown[] = []): Promise<Row[]> {
+  const [r] = await db().query<Row[]>(sql, args);
+  return r;
+}
+async function one(sql: string, args: unknown[] = []): Promise<Row | null> {
+  return (await rows(sql, args))[0] ?? null;
+}
+
+/** Shared paging + filters. `where` pieces are ANDed. */
+async function paged(select: string, from: string, where: [string, unknown[]][], order: string, p: ListParams): Promise<ListResult> {
+  const w = where.filter(([s]) => s);
+  const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
+  const args = w.flatMap(([, a]) => a);
+  const page = Math.max(1, Number(p.page) || 1);
+  const [[{ n }]] = await db().query<Row[]>(`SELECT COUNT(*) n FROM ${from} ${clause}`, args);
+  const list = await rows(`SELECT ${select} FROM ${from} ${clause} ORDER BY ${order} LIMIT ? OFFSET ?`, [...args, PAGE_SIZE, (page - 1) * PAGE_SIZE]);
+  return { rows: list, total: Number(n), page, pages: Math.ceil(Number(n) / PAGE_SIZE) };
+}
+
+const like = (q?: string) => `%${(q ?? "").trim()}%`;
+function filt(col: string, v?: string): [string, unknown[]] {
+  return v ? [`${col} = ?`, [v]] : ["", []];
+}
+function search(cols: string[], q?: string): [string, unknown[]] {
+  if (!q?.trim()) return ["", []];
+  return [cols.map((c) => `${c} LIKE ?`).join(" OR "), cols.map(() => like(q))];
+}
+
+// ------------------------------------------------------------------ filter options
+export async function seasonsAndAreas() {
+  const [s, a] = await Promise.all([rows("SELECT code FROM season ORDER BY code DESC"), rows("SELECT code FROM area ORDER BY code")]);
+  return { seasons: s.map((r) => String(r.code)), areas: a.map((r) => String(r.code)) };
+}
+
+// ------------------------------------------------------------------ lists
+export function listLoci(p: ListParams) {
+  return paged(
+    `l.id, l.code, l.season_code, l.area_code, l.locus_no, l.square, l.locus_type, l.phase, l.period, l.date_open, l.status,
+     LEFT(l.description, 140) description, (SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id) baskets,
+     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='locus' AND ml.entity_id = l.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
+    "locus l",
+    [filt("l.season_code", p.season), filt("l.area_code", p.area), search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)],
+    "l.season_code DESC, l.area_code, l.locus_no",
+    p,
+  );
+}
+
+export function listFeatures(p: ListParams) {
+  return paged(
+    `f.id, f.code, f.season_code, f.area_code, f.feature_no, f.dup_no, f.square, f.feature_type, f.phase, f.period,
+     LEFT(f.description, 140) description, d.code dug_as,
+     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='feature' AND ml.entity_id = f.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
+    "feature f LEFT JOIN locus d ON d.id = f.dug_as_locus_id",
+    [filt("f.season_code", p.season), filt("f.area_code", p.area), filt("f.feature_type", p.extra?.type),
+     search(["f.code", "f.description", "f.feature_type", "f.phase", "f.period", "f.square"], p.q)],
+    "f.season_code DESC, f.area_code, f.feature_no, f.dup_no",
+    p,
+  );
+}
+
+export function listBaskets(p: ListParams) {
+  return paged(
+    `b.id, b.basket_no, b.dup_no, b.basket_date, b.content, b.status, b.square, b.from_level, b.to_level, b.season_code, b.area_code,
+     l.code locus, LEFT(b.comment, 120) comment, p.basket_no parent,
+     (SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id) readings`,
+    "basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id",
+    [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("b.content", p.extra?.content), filt("b.status", p.extra?.status),
+     search(["b.basket_no", "l.code", "b.comment", "b.content", "b.square"], p.q)],
+    "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no",
+    p,
+  );
+}
+
+export function listObjects(p: ListParams) {
+  return paged(
+    `o.id, o.object_no, o.dup_no, o.object_name, o.material, o.period, l.code locus, b.season_code, b.area_code,
+     LEFT(o.description, 120) description, t.type_code,
+     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
+    "find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN pottery_type t ON t.id = o.pottery_type_id",
+    [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("o.object_name", p.extra?.name),
+     search(["o.object_no", "o.object_name", "o.material", "o.description", "o.period", "l.code", "o.storage_location"], p.q)],
+    "b.season_code DESC, o.object_no, o.dup_no",
+    p,
+  );
+}
+
+export function listTypes(p: ListParams) {
+  return paged(
+    `t.id, t.type_code, t.vessel_class, t.period, LEFT(t.description, 140) description,
+     (SELECT COUNT(*) FROM find_object o WHERE o.pottery_type_id = t.id) objects,
+     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='pottery_type' AND ml.entity_id = t.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
+    "pottery_type t",
+    [search(["t.type_code", "t.vessel_class", "t.period", "t.description"], p.q)],
+    "t.type_code",
+    p,
+  );
+}
+
+export function listBotany(p: ListParams) {
+  return paged(
+    `a.id, b.basket_no, l.code locus, l.phase, l.period, a.sample_type, a.c14_relevant, a.c14_results, b.season_code, b.area_code`,
+    "archaeobotany_sample a JOIN basket b ON b.id = a.basket_id LEFT JOIN locus l ON l.id = b.locus_id",
+    [filt("b.season_code", p.season), filt("b.area_code", p.area), search(["b.basket_no", "l.code", "a.sample_type", "a.species"], p.q)],
+    "b.basket_no",
+    p,
+  );
+}
+
+// ------------------------------------------------------------------ single records
+export const getLocus = (s: number, a: string, no: number) =>
+  one(`SELECT l.*, f.code final_locus_code FROM locus l LEFT JOIN locus f ON f.id = l.final_locus_id
+       WHERE l.season_code = ? AND l.area_code = ? AND l.locus_no = ?`, [s, a, no]);
+
+export const getFeature = (s: number, a: string, no: number, dup: number) =>
+  one(`SELECT f.*, d.code dug_as_code,
+         (SELECT COUNT(*) FROM feature x WHERE x.season_code = f.season_code AND x.area_code = f.area_code AND x.feature_no = f.feature_no) copies
+       FROM feature f LEFT JOIN locus d ON d.id = f.dug_as_locus_id
+       WHERE f.season_code = ? AND f.area_code = ? AND f.feature_no = ? AND f.dup_no = ?`, [s, a, no, dup]);
+
+export const getBasket = (no: string, dup: number) =>
+  one(`SELECT b.*, l.code locus_code, l.season_code locus_season, l.area_code locus_area, l.locus_no, l.phase locus_phase, l.period locus_period,
+         p.basket_no parent_no, p.dup_no parent_dup,
+         (SELECT COUNT(*) FROM basket x WHERE x.basket_no = b.basket_no) copies
+       FROM basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id
+       WHERE b.basket_no = ? AND b.dup_no = ?`, [no, dup]);
+
+export const getObject = (objectNo: string, dup: number) =>
+  one(`SELECT o.*, b.basket_no, b.dup_no basket_dup, b.season_code, b.area_code, l.code locus_code, l.phase locus_phase,
+         t.type_code, t.vessel_class,
+         (SELECT COUNT(*) FROM find_object x WHERE x.object_no = o.object_no) copies
+       FROM find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id
+       LEFT JOIN pottery_type t ON t.id = o.pottery_type_id
+       WHERE o.object_no = ? AND o.dup_no = ?`, [objectNo, dup]);
+
+export const getType = (code: string) => one("SELECT * FROM pottery_type WHERE type_code = ?", [code]);
+
+export const getBotany = (id: string) =>
+  one(`SELECT a.*, b.basket_no, b.dup_no basket_dup, b.square, b.season_code, b.area_code, l.code locus_code, l.phase, l.period, l.locus_type
+       FROM archaeobotany_sample a JOIN basket b ON b.id = a.basket_id LEFT JOIN locus l ON l.id = b.locus_id WHERE a.id = ?`, [id]);
+
+// ------------------------------------------------------------------ related records
+export function photosFor(entityType: string, id: string): Promise<PhotoItem[]> {
+  return rows(
+    `SELECT m.id, m.file_status, m.kind, m.original_name, m.photo_ref, m.width_px, m.height_px
+       FROM media_link l JOIN media m ON m.id = l.media_id
+      WHERE l.entity_type = ? AND l.entity_id = ? AND l.deleted_at IS NULL AND m.deleted_at IS NULL
+      ORDER BY m.file_status = 'referenced', FIELD(m.kind, 'plan', 'photo', 'drawing', 'other'), l.seq, m.original_name`,
+    [entityType, id],
+  ) as unknown as Promise<PhotoItem[]>;
+}
+
+export const RELATION_LABEL: Record<string, string> = {
+  above: "Above", below: "Below", adjoins: "Adjoining", intersects: "Intersects", intersected_by: "Intersected by",
+  equals: "Equals", abuts: "Abuts", abutted_by: "Abutted by", bonds_with: "Bonds with", inside: "Inside", contemporary: "Contemporary",
+};
+
+/** Relations recorded on this record, and those recorded on other records that point here. */
+export async function relationsFor(kind: "locus" | "feature", id: string) {
+  const target = `COALESCE(tl.code, tf.code)`;
+  const own = await rows(
+    `SELECT r.relation, r.to_kind, ${target} target, r.raw_text, r.is_uncertain
+       FROM strat_relation r LEFT JOIN locus tl ON r.to_kind = 'locus' AND tl.id = r.to_id
+       LEFT JOIN feature tf ON r.to_kind = 'feature' AND tf.id = r.to_id
+      WHERE r.from_kind = ? AND r.from_id = ? AND r.deleted_at IS NULL ORDER BY r.relation, target`, [kind, id]);
+  const incoming = await rows(
+    `SELECT r.relation, COALESCE(fl.code, ff.code) source, r.is_uncertain
+       FROM strat_relation r LEFT JOIN locus fl ON r.from_kind = 'locus' AND fl.id = r.from_id
+       LEFT JOIN feature ff ON r.from_kind = 'feature' AND ff.id = r.from_id
+      WHERE r.to_kind = ? AND r.to_id = ? AND r.deleted_at IS NULL ORDER BY r.relation, source`, [kind, id]);
+  return { own, incoming };
+}
+
+export const basketsOfLocus = (id: string) =>
+  rows(`SELECT b.basket_no, b.dup_no, b.basket_date, b.content, b.status, b.from_level, b.to_level, b.general_quantity, p.basket_no parent,
+          (SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id) readings,
+          (SELECT COUNT(*) FROM find_object o WHERE o.basket_id = b.id) objects
+        FROM basket b LEFT JOIN basket p ON p.id = b.parent_basket_id
+        WHERE b.locus_id = ? ORDER BY b.basket_date, b.basket_no + 0, b.basket_no`, [id]);
+
+export const featuresDugAs = (locusId: string) =>
+  rows("SELECT code, season_code, area_code, feature_no, dup_no, feature_type, phase FROM feature WHERE dug_as_locus_id = ? ORDER BY feature_no", [locusId]);
+
+export const objectsOfLocus = (locusId: string) =>
+  rows(`SELECT o.object_no, o.dup_no, o.object_name, o.material, o.period, b.basket_no,
+          (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb
+        FROM find_object o JOIN basket b ON b.id = o.basket_id WHERE b.locus_id = ? ORDER BY o.object_no`, [locusId]);
+
+export const botanyOfLocus = (locusId: string) =>
+  rows(`SELECT a.id, b.basket_no, a.sample_type, a.c14_relevant FROM archaeobotany_sample a JOIN basket b ON b.id = a.basket_id
+        WHERE b.locus_id = ? ORDER BY b.basket_no`, [locusId]);
+
+export const elevationsOf = (featureId: string) =>
+  rows("SELECT seq, elevation, point_description FROM feature_elevation WHERE feature_id = ? AND deleted_at IS NULL ORDER BY seq", [featureId]);
+
+export const readingsOf = (basketId: string) =>
+  rows("SELECT seq, period, quantity FROM basket_period_reading WHERE basket_id = ? AND deleted_at IS NULL ORDER BY seq", [basketId]);
+
+export const subBaskets = (basketId: string) =>
+  rows(`SELECT basket_no, dup_no, basket_date, content, status, from_level, to_level FROM basket
+        WHERE parent_basket_id = ? ORDER BY basket_no + 0, basket_no`, [basketId]);
+
+export const objectsOfBasket = (basketId: string) =>
+  rows(`SELECT o.object_no, o.dup_no, o.object_name, o.material, o.period,
+          (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb
+        FROM find_object o WHERE o.basket_id = ? ORDER BY o.serial_no, o.object_no`, [basketId]);
+
+export const botanyOfBasket = (basketId: string) =>
+  rows("SELECT id, sample_type, c14_relevant FROM archaeobotany_sample WHERE basket_id = ?", [basketId]);
+
+export const joinsOf = (objectId: string) =>
+  rows(`SELECT j.seq, j.joined_basket_text, j.level_locus, b.basket_no, b.dup_no, l.code locus
+        FROM object_join j LEFT JOIN basket b ON b.id = j.joined_basket_id LEFT JOIN locus l ON l.id = b.locus_id
+        WHERE j.object_id = ? AND j.deleted_at IS NULL ORDER BY j.seq`, [objectId]);
+
+export const objectsOfType = (typeId: string) =>
+  rows(`SELECT o.object_no, o.dup_no, o.object_name, o.period, l.code locus
+        FROM find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id
+        WHERE o.pottery_type_id = ? ORDER BY o.object_no`, [typeId]);
+
+/** Values already used in a column, most frequent first: the app's stand-in for FileMaker value lists. */
+export async function suggestions(table: string, cols: string[]): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {};
+  await Promise.all(cols.map(async (c) => {
+    const r = await rows(`SELECT \`${c}\` v FROM \`${table}\` WHERE \`${c}\` IS NOT NULL AND \`${c}\` <> '' GROUP BY \`${c}\` ORDER BY COUNT(*) DESC LIMIT 300`);
+    out[c] = r.map((x) => String(x.v));
+  }));
+  return out;
+}
+
+export async function historyOf(entityType: string, id: string) {
+  return rows(`SELECT field_name, old_value, new_value, server_time FROM change_log
+               WHERE entity_type = ? AND entity_id = ? ORDER BY id DESC LIMIT 50`, [entityType, id]);
+}
