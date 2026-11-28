@@ -58,8 +58,9 @@ function Chip({ label, href }: { label: string; href: string }) {
   );
 }
 
+/** Fixed 40×40 square in every list: max-w-none stops a narrow table column from squeezing it. */
 export function Thumb({ id }: { id: unknown }) {
-  if (!id) return <div className="size-10 rounded-md bg-muted" />;
+  if (!id) return <div className="size-10 min-w-10 rounded-md bg-muted" />;
   // eslint-disable-next-line @next/next/no-img-element -- served by our own /media route
-  return <img src={`/media/${id}/thumb`} alt="" loading="lazy" className="size-10 rounded-md bg-muted object-cover ring-1 ring-border" />;
+  return <img src={`/media/${id}/thumb`} alt="" loading="lazy" className="size-10 min-w-10 max-w-none rounded-md bg-muted object-cover ring-1 ring-border" />;
 }
