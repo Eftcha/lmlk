@@ -11,6 +11,8 @@ const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 export const FLOW_COOKIE = "azk_oauth";
+/** The Google email of a refused sign-in, shown on the sign-in page for 5 minutes. */
+export const TRIED_COOKIE = "azk_tried";
 
 export function googleConfigured(): boolean {
   return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);

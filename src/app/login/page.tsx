@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
-import { googleConfigured } from "@/lib/google";
+import { cookies } from "next/headers";
+import { googleConfigured, TRIED_COOKIE } from "@/lib/google";
 import { str, type SP } from "@/lib/params";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -33,6 +34,7 @@ async function LoginBody({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const user = await currentUser();
   const error = str(sp, "error");
+  const tried = error ? (await cookies()).get(TRIED_COOKIE)?.value : undefined;
   const next = str(sp, "next") ?? "/";
   if (user) {
     return (
@@ -45,7 +47,9 @@ async function LoginBody({ searchParams }: { searchParams: Promise<SP> }) {
     <>
       {error && (
         <p role="alert" className="mt-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+          {tried && (error === "not_registered" || error === "inactive") && <>You signed in to Google as <strong>{tried}</strong>. </>}
           {ERRORS[error] ?? "Sign-in failed."}
+          {tried && error === "not_registered" && <> If you have another Google account, sign in with that one instead.</>}
         </p>
       )}
       {str(sp, "signed_out") && <p className="mt-4 text-sm text-zinc-500">You are signed out.</p>}
