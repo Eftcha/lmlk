@@ -8,6 +8,7 @@
 // MySQL cannot roll back CREATE/ALTER TABLE, so a migration that fails halfway leaves
 // the tables it already created. Fix the file, drop those tables, and run again.
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,10 @@ import mysql from "mysql2/promise";
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
 const listOnly = process.argv.includes("--list");
+
+// On a PC the settings are in .env.local; on Railway they are the service's variables (no file, no message).
+const envFile = path.join(dir, "..", "..", ".env.local");
+if (!process.env.DATABASE_URL && existsSync(envFile)) process.loadEnvFile(envFile);
 
 const url = process.env.DATABASE_URL;
 if (!url) {
