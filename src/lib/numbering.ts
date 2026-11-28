@@ -12,7 +12,10 @@ const q = async (sql: string, args: unknown[] = []) => (await db().query<Row[]>(
 export const LOCUS_RANGE = [1, 499] as const;
 export const FEATURE_RANGE = [500, 999] as const;
 
-/** Object serial series by material, as used in FileMaker (e.g. 50083/1 pottery, 50083/50 stone). */
+/**
+ * Object serial series by material (e.g. 50083/1 pottery, 50083/50 stone).
+ * Read from the FileMaker data and confirmed by the excavation team on 2026-11-28.
+ */
 export const OBJECT_SERIES = [
   { key: "clay", label: "Clay / pottery", from: 1, to: 39 },
   { key: "bone", label: "Bone / shell", from: 40, to: 49 },
