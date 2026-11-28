@@ -1,6 +1,6 @@
-# Azekah Database (web)
+# Tellbook
 
-The web app that replaces the Tel Azekah FileMaker database (`Azekah Database_UNITED_10NOV26.fmp12`).
+Tellbook is the web app that replaces the Tel Azekah FileMaker database (`Azekah Database_UNITED_10NOV26.fmp12`).
 Next.js 16 + MySQL 8, deployed on Railway.
 
 - Design and data findings: [docs/schema-design.md](docs/schema-design.md)
@@ -48,7 +48,7 @@ Switching a person's access off signs them out on every device; "sign out everyw
 
 **Set up Google sign-in (once per address the app runs at):**
 1. https://console.cloud.google.com → create a project (e.g. "Azekah") → **APIs & Services → OAuth consent screen**:
-   External, app name "Azekah Database", your email as support contact; add the team as test users or publish the app.
+   External, app name "Tellbook", your email as support contact; add the team as test users or publish the app.
 2. **Credentials → Create credentials → OAuth client ID → Web application.**
    Authorized redirect URIs: `http://localhost:3000/auth/google/callback` and later `https://<railway domain>/auth/google/callback`.
 3. Put the client ID and secret in `.env.local` (and later in Railway's Variables) as `GOOGLE_CLIENT_ID`,

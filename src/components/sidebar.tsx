@@ -2,22 +2,21 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { PanelLeftClose, PanelLeftOpen, Pickaxe } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { SearchButton } from "@/components/command-menu";
+import { TellbookMark } from "@/components/tellbook-mark";
 import { cn } from "@/lib/utils";
 
 const KEY = "azk.sidebar.collapsed";
 
 export function Logo({ withText = true }: { withText?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-        <Pickaxe className="size-4" />
-      </span>
+    <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="Tellbook home">
+      <TellbookMark className={withText ? "h-6 w-auto" : "h-5 w-auto"} />
       {withText && (
         <span className="leading-tight">
-          Tel Azekah
-          <span className="block text-[11px] font-normal text-muted-foreground">Excavation database</span>
+          Tellbook
+          <span className="block text-[11px] font-normal text-muted-foreground">Tel Azekah excavation</span>
         </span>
       )}
     </Link>

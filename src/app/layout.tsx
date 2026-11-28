@@ -7,8 +7,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Azekah Database", template: "%s · Azekah" },
-  description: "Tel Azekah excavation recording",
+  title: { default: "Tellbook", template: "%s · Tellbook" },
+  description: "Tellbook — excavation recording for Tel Azekah",
 };
 
 export const viewport: Viewport = {
