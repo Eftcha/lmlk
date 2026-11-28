@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Thumb } from "@/components/filter-bar";
-import { A, Badge, Empty, Section, Skeleton, StatusBadge, Table } from "@/components/app-ui";
+import { A, Badge, Empty, Section, Skeleton, sortNum, sortText, StatusBadge, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections } from "@/components/record";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
@@ -72,9 +72,9 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
           key: "pottery", label: "Pottery reading", count: readings.length, content: (
             <Section title="Pottery reading" aside={b.general_quantity != null ? `General quantity ${String(b.general_quantity)}` : undefined}>
               <Table rows={readings} rowKey={(r) => String(r.seq)} empty="No pottery reading." columns={[
-                { label: "#", cell: (r) => String(r.seq), className: "w-8 text-muted-foreground" },
-                { label: "Period", cell: (r) => r.period as string },
-                { label: "Quantity", cell: (r) => (r.quantity == null ? "" : String(r.quantity)), className: "tabular-nums" },
+                { label: "#", sortValue: (r) => sortNum(r.seq), cell: (r) => String(r.seq), className: "w-8 text-muted-foreground" },
+                { label: "Period", sortValue: (r) => sortText(r.period), cell: (r) => r.period as string },
+                { label: "Quantity", sortValue: (r) => sortNum(r.quantity), cell: (r) => (r.quantity == null ? "" : String(r.quantity)), className: "tabular-nums" },
               ]} />
             </Section>
           ),
@@ -83,12 +83,12 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
           key: "sub-baskets", label: "Sub-baskets", count: subs.length, content: (
             <Section title="Sub-baskets">
               <Table rows={subs} rowKey={(s) => `${s.basket_no}#${s.dup_no}`} columns={[
-                { label: "Basket", cell: (s) => <A href={href.basket(String(s.basket_no), Number(s.dup_no))}>{String(s.basket_no)}</A> },
-                { label: "Date", cell: (s) => fmtDate(s.basket_date) },
-                { label: "Content", cell: (s) => s.content as string },
-                { label: "Status", cell: (s) => <StatusBadge status={s.status} /> },
-                { label: "From", cell: (s) => fmtNum(s.from_level), className: "tabular-nums" },
-                { label: "Level", cell: (s) => fmtNum(s.to_level), className: "tabular-nums" },
+                { label: "Basket", sortValue: (s) => sortText(s.basket_no), cell: (s) => <A href={href.basket(String(s.basket_no), Number(s.dup_no))}>{String(s.basket_no)}</A> },
+                { label: "Date", sortValue: (s) => sortText(s.basket_date), cell: (s) => fmtDate(s.basket_date) },
+                { label: "Content", sortValue: (s) => sortText(s.content), cell: (s) => s.content as string },
+                { label: "Status", sortValue: (s) => sortText(s.status), cell: (s) => <StatusBadge status={s.status} /> },
+                { label: "From", sortValue: (s) => sortNum(s.from_level), cell: (s) => fmtNum(s.from_level), className: "tabular-nums" },
+                { label: "Level", sortValue: (s) => sortNum(s.to_level), cell: (s) => fmtNum(s.to_level), className: "tabular-nums" },
               ]} />
             </Section>
           ),
@@ -99,10 +99,10 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
               {objects.length ? (
                 <Table rows={objects} rowKey={(o) => `${o.object_no}#${o.dup_no}`} columns={[
                   { label: "", cell: (o) => <Thumb id={o.thumb} />, className: "w-12" },
-                  { label: "Object", cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
-                  { label: "Name", cell: (o) => o.object_name as string },
-                  { label: "Material", cell: (o) => o.material as string },
-                  { label: "Period", cell: (o) => o.period as string },
+                  { label: "Object", sortValue: (o) => sortText(o.object_no), cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
+                  { label: "Name", sortValue: (o) => sortText(o.object_name), cell: (o) => o.object_name as string },
+                  { label: "Material", sortValue: (o) => sortText(o.material), cell: (o) => o.material as string },
+                  { label: "Period", sortValue: (o) => sortText(o.period), cell: (o) => o.period as string },
                 ]} />
               ) : <Empty>No objects.</Empty>}
             </Section>

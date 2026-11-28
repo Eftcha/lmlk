@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { badgeVariants } from "@/components/ui/badge";
@@ -8,6 +8,8 @@ import { Skeleton as UiSkeleton } from "@/components/ui/skeleton";
 import { EditableField, EmptyFields } from "@/components/record-edit";
 import { Gallery } from "@/components/gallery";
 import { PreviewLink } from "@/components/preview";
+import { SortIcon } from "@/components/sort-icon";
+import { ClientSortTable } from "@/components/sort-table";
 import type { FieldDef } from "@/lib/entities";
 import { inputValue } from "@/lib/field-values";
 import { fmtBool, fmtDate, fmtNum, fmtStatus, STATUS_LABEL } from "@/lib/format";
@@ -154,20 +156,56 @@ export function KV({ items }: { items: [string, ReactNode][] }) {
 }
 
 // ------------------------------------------------------------------ tables
-export type Column<T> = { label: string; cell: (row: T) => ReactNode; className?: string };
+/**
+ * A table column. `sortKey` = sorted on the server (paged lists; the key must be in the list's
+ * sort spec in lib/data.ts). `sortValue` = sorted in the browser (small tables on record pages).
+ */
+export type Column<T> = {
+  label: string; cell: (row: T) => ReactNode; className?: string;
+  sortKey?: string; sortValue?: (row: T) => string | number | null | undefined;
+};
+export type ServerSort = { key?: string; dir?: string; href: (key: string, dir: "asc" | "desc") => string };
 
-export function Table<T>({ rows, columns, rowKey, empty = "No records." }: {
-  rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; empty?: string;
+const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+/** Helpers for sortValue: numbers (levels, counts) and dates sort numerically; text naturally (L9 < L10). */
+export const sortNum = (v: unknown) => { const n = num(v); return n === null || Number.isNaN(n) ? null : n; };
+export const sortText = (v: unknown) => (v === null || v === undefined ? null : String(v));
+
+export function Table<T>({ rows, columns, rowKey, empty = "No records.", sort }: {
+  rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; empty?: string; sort?: ServerSort;
 }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
+  if (!sort && columns.some((c) => c.sortValue)) {
+    return (
+      <ClientSortTable
+        columns={columns.map((c) => ({ label: c.label, className: c.className, sortable: !!c.sortValue }))}
+        rows={rows.map((r) => ({
+          key: rowKey(r),
+          cells: columns.map((c, i) => <Fragment key={i}>{c.cell(r)}</Fragment>),
+          values: columns.map((c) => (c.sortValue ? (c.sortValue(r) ?? null) : null)),
+        }))}
+      />
+    );
+  }
   return (
     <div className="-mx-4 overflow-x-auto sm:mx-0 sm:rounded-lg sm:border">
       <table className="w-full min-w-max border-collapse text-sm">
         <thead className="sticky top-0 z-[1] bg-muted/60 backdrop-blur">
           <tr className="border-b text-left text-xs text-muted-foreground">
-            {columns.map((c) => (
-              <th key={c.label} className={cn("px-3 py-2.5 font-medium first:pl-4", c.className)}>{c.label}</th>
-            ))}
+            {columns.map((c) => {
+              const active = sort && c.sortKey && sort.key === c.sortKey;
+              const dir = active ? (sort.dir === "desc" ? "desc" : "asc") : null;
+              return (
+                <th key={c.label} className={cn("px-3 py-2.5 font-medium first:pl-4", c.className)} aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+                  {sort && c.sortKey ? (
+                    <Link href={sort.href(c.sortKey, dir === "asc" ? "desc" : "asc")} scroll={false} className="group inline-flex items-center gap-1 hover:text-foreground">
+                      {c.label}
+                      <SortIcon state={dir} />
+                    </Link>
+                  ) : c.label}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>

@@ -4,7 +4,7 @@ import { FilterBar, Thumb } from "@/components/filter-bar";
 import { NewButton } from "@/components/record";
 import { A, Badge, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
 import { listFeatures, seasonsAndAreas, suggestions } from "@/lib/data";
-import { keep, str, type SP } from "@/lib/params";
+import { keep, sortHref, str, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
 import { requireUser } from "@/lib/auth";
 
@@ -24,30 +24,30 @@ export default function Page({ searchParams }: PageProps<"/features">) {
 async function List({ searchParams }: { searchParams: Promise<SP> }) {
   await requireUser();
   const sp = await searchParams;
-  const p = { q: str(sp, "q"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { type: str(sp, "type") } };
+  const p = { q: str(sp, "q"), sort: str(sp, "sort"), dir: str(sp, "dir"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { type: str(sp, "type") } };
   const [res, opts, sug] = await Promise.all([listFeatures(p), seasonsAndAreas(), suggestions("feature", ["feature_type"])]);
-  const kept = keep(sp, ["q", "season", "area", "type"]);
+  const kept = keep(sp, ["q", "season", "area", "type", "sort", "dir"]);
   return (
     <>
-      <FilterBar path="/features" q={p.q} placeholder="Code, type, phase, description…" selects={[
+      <FilterBar sort={{ sort: p.sort, dir: p.dir }} path="/features" q={p.q} placeholder="Code, type, phase, description…" selects={[
         { name: "season", label: "Season", options: opts.seasons, value: p.season },
         { name: "area", label: "Area", options: opts.areas, value: p.area },
         { name: "type", label: "Type", options: sug.feature_type.slice(0, 60).sort(), value: p.extra.type },
       ]} />
       <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
-      <Table rows={res.rows} rowKey={(r) => String(r.id)} columns={[
+      <Table rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "type"]) }} columns={[
         { label: "", cell: (r) => <Thumb id={r.thumb} />, className: "w-12" },
-        { label: "Feature", cell: (r) => (
+        { label: "Feature", sortKey: "feature", cell: (r) => (
           <>
             <A href={href.feature(Number(r.season_code), String(r.area_code), Number(r.feature_no), Number(r.dup_no))}>{String(r.code)}</A>
             {Number(r.dup_no) > 0 && <> <Badge tone="amber">duplicate #{String(r.dup_no)}</Badge></>}
           </>
         ) },
-        { label: "Type", cell: (r) => r.feature_type as string },
-        { label: "Square", cell: (r) => r.square as string },
-        { label: "Phase", cell: (r) => r.phase as string },
-        { label: "Period", cell: (r) => r.period as string },
-        { label: "Dug as", cell: (r) => <A href={hrefForCode(r.dug_as as string)}>{r.dug_as as string}</A> },
+        { label: "Type", sortKey: "type", cell: (r) => r.feature_type as string },
+        { label: "Square", sortKey: "square", cell: (r) => r.square as string },
+        { label: "Phase", sortKey: "phase", cell: (r) => r.phase as string },
+        { label: "Period", sortKey: "period", cell: (r) => r.period as string },
+        { label: "Dug as", sortKey: "dug_as", cell: (r) => <A href={hrefForCode(r.dug_as as string)}>{r.dug_as as string}</A> },
         { label: "Description", cell: (r) => <span className="line-clamp-2 max-w-md text-muted-foreground">{r.description as string}</span> },
       ]} />
       <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />

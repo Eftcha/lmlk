@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { A, Badge, Section, Skeleton, Table } from "@/components/app-ui";
+import { A, Badge, Section, Skeleton, sortText, Table } from "@/components/app-ui";
 import { EditButton, History, ImagesPanel, NotFound, RecordSections } from "@/components/record";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
@@ -41,10 +41,10 @@ async function TypeRecord({ params }: { params: PageProps<"/types/[code]">["para
           key: "objects", label: "Objects", count: objects.length, content: (
             <Section title="Objects of this type">
               <Table rows={objects} rowKey={(o) => `${o.object_no}#${o.dup_no}`} empty="No objects linked to this type." columns={[
-                { label: "Object", cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
-                { label: "Name", cell: (o) => o.object_name as string },
-                { label: "Period", cell: (o) => o.period as string },
-                { label: "Locus", cell: (o) => <A preview href={hrefForCode(o.locus as string)}>{o.locus as string}</A> },
+                { label: "Object", sortValue: (o) => sortText(o.object_no), cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
+                { label: "Name", sortValue: (o) => sortText(o.object_name), cell: (o) => o.object_name as string },
+                { label: "Period", sortValue: (o) => sortText(o.period), cell: (o) => o.period as string },
+                { label: "Locus", sortValue: (o) => sortText(o.locus), cell: (o) => <A preview href={hrefForCode(o.locus as string)}>{o.locus as string}</A> },
               ]} />
             </Section>
           ),

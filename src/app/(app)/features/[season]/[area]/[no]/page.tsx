@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { A, Badge, RefText, Section, Skeleton, Table } from "@/components/app-ui";
+import { A, Badge, RefText, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections, Stratigraphy } from "@/components/record";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
@@ -60,9 +60,9 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
           key: "elevations", label: "Elevations", count: elevations.length, content: (
             <Section title="Elevations">
               <Table rows={elevations} rowKey={(e) => String(e.seq)} empty="No elevations recorded." columns={[
-                { label: "#", cell: (e) => String(e.seq), className: "w-8 text-muted-foreground" },
-                { label: "Elevation", cell: (e) => fmtNum(e.elevation), className: "tabular-nums" },
-                { label: "Where it was taken", cell: (e) => <RefText segments={pointLinks[String(e.seq)] ?? []} /> },
+                { label: "#", sortValue: (e) => sortNum(e.seq), cell: (e) => String(e.seq), className: "w-8 text-muted-foreground" },
+                { label: "Elevation", sortValue: (e) => sortNum(e.elevation), cell: (e) => fmtNum(e.elevation), className: "tabular-nums" },
+                { label: "Where it was taken", sortValue: (e) => sortText(e.point_description), cell: (e) => <RefText segments={pointLinks[String(e.seq)] ?? []} /> },
               ]} />
             </Section>
           ),

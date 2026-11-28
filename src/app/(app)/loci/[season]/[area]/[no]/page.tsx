@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Thumb } from "@/components/filter-bar";
-import { A, Badge, Empty, Section, Skeleton, StatusBadge, Table } from "@/components/app-ui";
+import { A, Badge, Empty, Section, Skeleton, sortNum, sortText, StatusBadge, Table } from "@/components/app-ui";
 import { EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections, Stratigraphy } from "@/components/record";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
@@ -65,15 +65,15 @@ async function Locus({ params }: { params: PageProps<"/loci/[season]/[area]/[no]
           key: "baskets", label: "Baskets", count: baskets.length, content: (
             <Section title="Baskets" aside={`${baskets.length}`}>
               <Table rows={baskets} rowKey={(b) => `${b.basket_no}#${b.dup_no}`} empty="No baskets." columns={[
-                { label: "Basket", cell: (b) => <A href={href.basket(String(b.basket_no), Number(b.dup_no))}>{String(b.basket_no)}</A> },
-                { label: "Date", cell: (b) => fmtDate(b.basket_date) },
-                { label: "Content", cell: (b) => b.content as string },
-                { label: "Status", cell: (b) => <StatusBadge status={b.status} /> },
-                { label: "From", cell: (b) => fmtNum(b.from_level), className: "text-right tabular-nums" },
-                { label: "Level", cell: (b) => fmtNum(b.to_level), className: "text-right tabular-nums" },
-                { label: "Pottery reading", cell: (b) => b.readings as string },
-                { label: "Objects", cell: (b) => (Number(b.objects) ? String(b.objects) : ""), className: "text-right" },
-                { label: "Sub-basket of", cell: (b) => (b.parent ? <A href={href.basket(String(b.parent))}>{String(b.parent)}</A> : null) },
+                { label: "Basket", sortValue: (b) => sortText(b.basket_no), cell: (b) => <A href={href.basket(String(b.basket_no), Number(b.dup_no))}>{String(b.basket_no)}</A> },
+                { label: "Date", sortValue: (b) => sortText(b.basket_date), cell: (b) => fmtDate(b.basket_date) },
+                { label: "Content", sortValue: (b) => sortText(b.content), cell: (b) => b.content as string },
+                { label: "Status", sortValue: (b) => sortText(b.status), cell: (b) => <StatusBadge status={b.status} /> },
+                { label: "From", sortValue: (b) => sortNum(b.from_level), cell: (b) => fmtNum(b.from_level), className: "text-right tabular-nums" },
+                { label: "Level", sortValue: (b) => sortNum(b.to_level), cell: (b) => fmtNum(b.to_level), className: "text-right tabular-nums" },
+                { label: "Pottery reading", sortValue: (b) => sortText(b.readings), cell: (b) => b.readings as string },
+                { label: "Objects", sortValue: (b) => sortNum(b.objects), cell: (b) => (Number(b.objects) ? String(b.objects) : ""), className: "text-right" },
+                { label: "Sub-basket of", sortValue: (b) => sortText(b.parent), cell: (b) => (b.parent ? <A href={href.basket(String(b.parent))}>{String(b.parent)}</A> : null) },
               ]} />
             </Section>
           ),
@@ -84,10 +84,10 @@ async function Locus({ params }: { params: PageProps<"/loci/[season]/[area]/[no]
               {objects.length ? (
                 <Table rows={objects} rowKey={(o) => `${o.object_no}#${o.dup_no}`} columns={[
                   { label: "", cell: (o) => <Thumb id={o.thumb} />, className: "w-12" },
-                  { label: "Object", cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
-                  { label: "Name", cell: (o) => o.object_name as string },
-                  { label: "Material", cell: (o) => o.material as string },
-                  { label: "Period", cell: (o) => o.period as string },
+                  { label: "Object", sortValue: (o) => sortText(o.object_no), cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
+                  { label: "Name", sortValue: (o) => sortText(o.object_name), cell: (o) => o.object_name as string },
+                  { label: "Material", sortValue: (o) => sortText(o.material), cell: (o) => o.material as string },
+                  { label: "Period", sortValue: (o) => sortText(o.period), cell: (o) => o.period as string },
                 ]} />
               ) : <Empty>No objects.</Empty>}
             </Section>

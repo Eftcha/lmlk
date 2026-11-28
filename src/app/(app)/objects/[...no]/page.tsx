@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { A, Badge, Section, Skeleton, Table } from "@/components/app-ui";
+import { A, Badge, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections } from "@/components/record";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
@@ -62,10 +62,10 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
           key: "joins", label: "Joins", count: joins.length, content: (
             <Section title="Joins with fragments from other baskets">
               <Table rows={joins} rowKey={(j) => String(j.seq)} columns={[
-                { label: "#", cell: (j) => String(j.seq), className: "w-8 text-muted-foreground" },
-                { label: "Basket", cell: (j) => (j.basket_no ? <A preview href={href.basket(String(j.basket_no), Number(j.dup_no))}>{String(j.basket_no)}</A> : <span className="underline decoration-dotted" title="Not matched to a basket">{String(j.joined_basket_text ?? "")}</span>) },
-                { label: "Locus of that basket", cell: (j) => <A preview href={hrefForCode(j.locus as string)}>{j.locus as string}</A> },
-                { label: "Level / locus (as written)", cell: (j) => j.level_locus as string },
+                { label: "#", sortValue: (j) => sortNum(j.seq), cell: (j) => String(j.seq), className: "w-8 text-muted-foreground" },
+                { label: "Basket", sortValue: (j) => sortText(j.basket_no), cell: (j) => (j.basket_no ? <A preview href={href.basket(String(j.basket_no), Number(j.dup_no))}>{String(j.basket_no)}</A> : <span className="underline decoration-dotted" title="Not matched to a basket">{String(j.joined_basket_text ?? "")}</span>) },
+                { label: "Locus of that basket", sortValue: (j) => sortText(j.locus), cell: (j) => <A preview href={hrefForCode(j.locus as string)}>{j.locus as string}</A> },
+                { label: "Level / locus (as written)", sortValue: (j) => sortText(j.level_locus), cell: (j) => j.level_locus as string },
               ]} />
             </Section>
           ),

@@ -7,6 +7,11 @@ export function str(sp: SP, key: string): string | undefined {
   return s?.trim() ? s.trim() : undefined;
 }
 
+/** Link builder for sortable list headers: keeps the filters, sets sort and direction, back to page 1. */
+export function sortHref(sp: SP, filterKeys: string[]) {
+  return (key: string, dir: "asc" | "desc") => "?" + new URLSearchParams({ ...keep(sp, filterKeys), sort: key, dir }).toString();
+}
+
 /** The filters to keep when paging. */
 export function keep(sp: SP, keys: string[]): Record<string, string> {
   const out: Record<string, string> = {};

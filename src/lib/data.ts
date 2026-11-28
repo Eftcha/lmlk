@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import type { PhotoItem } from "@/components/app-ui";
 
 type Row = RowDataPacket & Record<string, unknown>;
-export type ListParams = { q?: string; season?: string; area?: string; page?: string; extra?: Record<string, string | undefined> };
+export type SortDir = "asc" | "desc";
+export type ListParams = { q?: string; season?: string; area?: string; page?: string; sort?: string; dir?: string; extra?: Record<string, string | undefined> };
 export type ListResult = { rows: Row[]; total: number; page: number; pages: number };
 export const PAGE_SIZE = 50;
 
@@ -27,6 +28,21 @@ async function paged(select: string, from: string, where: [string, unknown[]][],
   return { rows: list, total: Number(n), page, pages: Math.ceil(Number(n) / PAGE_SIZE) };
 }
 
+/**
+ * Sortable columns of a list: key -> sort expressions. Kind "t" = text (empty values last),
+ * "n" = number/date (empty values last), "r" = raw (never empty). Unknown keys are ignored,
+ * so only these expressions can reach SQL.
+ */
+type SortSpec = Record<string, [string, "t" | "n" | "r"][]>;
+function orderBy(spec: SortSpec, p: ListParams, fallback: string): string {
+  const parts = p.sort ? spec[p.sort] : undefined;
+  if (!parts) return fallback;
+  const dir = p.dir === "desc" ? "DESC" : "ASC";
+  const keys = parts.map(([e, k]) =>
+    k === "r" ? `${e} ${dir}` : k === "t" ? `(${e} IS NULL OR ${e} = '') ASC, ${e} ${dir}` : `(${e} IS NULL) ASC, ${e} ${dir}`);
+  return [...keys, fallback].join(", ");
+}
+const LOCUS_CODE: [string, "t" | "n" | "r"][] = [["l.season_code", "n"], ["l.area_code", "t"], ["l.locus_no", "n"]];
 const like = (q?: string) => `%${(q ?? "").trim()}%`;
 function filt(col: string, v?: string): [string, unknown[]] {
   return v ? [`${col} = ?`, [v]] : ["", []];
@@ -50,7 +66,9 @@ export function listLoci(p: ListParams) {
      (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='locus' AND ml.entity_id = l.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
     "locus l",
     [filt("l.season_code", p.season), filt("l.area_code", p.area), search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)],
-    "l.season_code DESC, l.area_code, l.locus_no",
+    orderBy({ locus: LOCUS_CODE, square: [["l.square", "t"]], type: [["l.locus_type", "t"]], phase: [["l.phase", "t"]], period: [["l.period", "t"]],
+      opened: [["l.date_open", "n"]], status: [["l.status", "t"]], baskets: [["(SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id)", "r"]] }, p,
+      "l.season_code DESC, l.area_code, l.locus_no"),
     p,
   );
 }
@@ -63,7 +81,9 @@ export function listFeatures(p: ListParams) {
     "feature f LEFT JOIN locus d ON d.id = f.dug_as_locus_id",
     [filt("f.season_code", p.season), filt("f.area_code", p.area), filt("f.feature_type", p.extra?.type),
      search(["f.code", "f.description", "f.feature_type", "f.phase", "f.period", "f.square"], p.q)],
-    "f.season_code DESC, f.area_code, f.feature_no, f.dup_no",
+    orderBy({ feature: [["f.season_code", "n"], ["f.area_code", "t"], ["f.feature_no", "n"], ["f.dup_no", "n"]], type: [["f.feature_type", "t"]],
+      square: [["f.square", "t"]], phase: [["f.phase", "t"]], period: [["f.period", "t"]], dug_as: [["d.code", "t"]] }, p,
+      "f.season_code DESC, f.area_code, f.feature_no, f.dup_no"),
     p,
   );
 }
@@ -76,7 +96,9 @@ export function listBaskets(p: ListParams) {
     "basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id",
     [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("b.content", p.extra?.content), filt("b.status", p.extra?.status),
      search(["b.basket_no", "l.code", "b.comment", "b.content", "b.square"], p.q)],
-    "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no",
+    orderBy({ basket: [["b.basket_no + 0", "n"], ["b.basket_no", "t"]], locus: LOCUS_CODE, date: [["b.basket_date", "n"]], content: [["b.content", "t"]],
+      status: [["b.status", "t"]], from: [["b.from_level", "n"]], level: [["b.to_level", "n"]], parent: [["p.basket_no + 0", "n"]] }, p,
+      "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no"),
     p,
   );
 }
@@ -89,7 +111,9 @@ export function listObjects(p: ListParams) {
     "find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN pottery_type t ON t.id = o.pottery_type_id",
     [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("o.object_name", p.extra?.name),
      search(["o.object_no", "o.object_name", "o.material", "o.description", "o.period", "l.code", "o.storage_location"], p.q)],
-    "b.season_code DESC, o.object_no, o.dup_no",
+    orderBy({ object: [["SUBSTRING_INDEX(o.object_no, '/', 1) + 0", "n"], ["o.serial_no", "n"], ["o.object_no", "t"]], name: [["o.object_name", "t"]],
+      material: [["o.material", "t"]], type: [["t.type_code", "t"]], period: [["o.period", "t"]], locus: LOCUS_CODE }, p,
+      "b.season_code DESC, o.object_no, o.dup_no"),
     p,
   );
 }
@@ -101,7 +125,8 @@ export function listTypes(p: ListParams) {
      (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='pottery_type' AND ml.entity_id = t.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
     "pottery_type t",
     [search(["t.type_code", "t.vessel_class", "t.period", "t.description"], p.q)],
-    "t.type_code",
+    orderBy({ type: [["t.type_code", "t"]], class: [["t.vessel_class", "t"]], period: [["t.period", "t"]],
+      objects: [["(SELECT COUNT(*) FROM find_object o WHERE o.pottery_type_id = t.id)", "r"]] }, p, "t.type_code"),
     p,
   );
 }
@@ -111,7 +136,8 @@ export function listBotany(p: ListParams) {
     `a.id, b.basket_no, l.code locus, l.phase, l.period, a.sample_type, a.c14_relevant, a.c14_results, b.season_code, b.area_code`,
     "archaeobotany_sample a JOIN basket b ON b.id = a.basket_id LEFT JOIN locus l ON l.id = b.locus_id",
     [filt("b.season_code", p.season), filt("b.area_code", p.area), search(["b.basket_no", "l.code", "a.sample_type", "a.species"], p.q)],
-    "b.basket_no",
+    orderBy({ sample: [["b.basket_no + 0", "n"]], locus: LOCUS_CODE, type: [["a.sample_type", "t"]], phase: [["l.phase", "t"]],
+      period: [["l.period", "t"]], c14: [["a.c14_relevant", "n"]] }, p, "b.basket_no"),
     p,
   );
 }
