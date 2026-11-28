@@ -33,6 +33,12 @@ async function DatabaseStatus() {
       <dd>{s.tables}</dd>
       <dt className="text-zinc-500">Migrations</dt>
       <dd>{s.migrations.length ? s.migrations.join(", ") : "none yet: run npm run db:migrate"}</dd>
+      {Object.entries(s.records).map(([label, n]) => (
+        <div key={label} className="contents">
+          <dt className="text-zinc-500">{label}</dt>
+          <dd className="tabular-nums">{n.toLocaleString("en")}</dd>
+        </div>
+      ))}
     </dl>
   );
 }

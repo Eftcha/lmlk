@@ -31,6 +31,19 @@ powershell -ExecutionPolicy Bypass -File "..\.mysql-local\start-mysql.ps1"
 
 `.env.local` already points at it (database `azekah`). Deleting the `.mysql-local` folder removes MySQL and its data completely.
 
+## Import the FileMaker data
+
+Needs Python 3 and the export in `..\FileMaker\FM2026\Full Export\`. The load **replaces** all
+excavation data in the database that `DATABASE_URL` points to, in one transaction.
+
+```powershell
+npm run db:build-import    # FileMaker export -> db/out/import.sql + review/import-issues.csv
+npm run db:load            # loads db/out/import.sql
+```
+
+To check every link after a load, run `db/verify_import.sql` in a MySQL client; every "broken links" row must be 0.
+Results and the review list are described in [docs/schema-design.md §6a](docs/schema-design.md).
+
 ## Deploy on Railway (first time)
 
 1. In Railway, create a project, then **+ Create → Database → MySQL**.

@@ -22,8 +22,17 @@ export function db(): mysql.Pool {
 }
 
 export type DbStatus =
-  | { ok: true; version: string; tables: number; migrations: string[] }
+  | { ok: true; version: string; tables: number; migrations: string[]; records: Record<string, number> }
   | { ok: false; error: string };
+
+const COUNTED = {
+  Loci: "locus",
+  Features: "feature",
+  Baskets: "basket",
+  Objects: "find_object",
+  "Photo slots": "media",
+  "Import issues": "legacy_import_issue",
+} as const;
 
 export async function dbStatus(): Promise<DbStatus> {
   try {
@@ -33,13 +42,18 @@ export async function dbStatus(): Promise<DbStatus> {
       "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE()",
     );
     let migrations: string[] = [];
+    const records: Record<string, number> = {};
     try {
       const [m] = await pool.query<mysql.RowDataPacket[]>("SELECT name FROM schema_migrations ORDER BY name");
       migrations = m.map((r) => r.name as string);
+      for (const [label, table] of Object.entries(COUNTED)) {
+        const [[c]] = await pool.query<mysql.RowDataPacket[]>(`SELECT COUNT(*) AS n FROM ${table}`);
+        records[label] = Number(c.n);
+      }
     } catch {
-      // schema_migrations does not exist until the first `npm run db:migrate`.
+      // Tables do not exist until the first `npm run db:migrate`.
     }
-    return { ok: true, version: String(v.version), tables: Number(t.n), migrations };
+    return { ok: true, version: String(v.version), tables: Number(t.n), migrations, records };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

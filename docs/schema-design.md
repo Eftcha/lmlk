@@ -156,6 +156,43 @@ The files are in `FileMaker/FM2026/Full Export/`: Baskets, Locus, Features and O
 - **Dug as Locus** on features is often just the prefix (`AZK/12/W1/L`, with no number), because the auto-enter formula never added the number. Those features get no locus link, and each case is logged.
 - **Feature codes:** 1,607 features but 1,604 distinct codes, so 3 duplicates need checking.
 
+## 6a. Import (first run 2026-11-28, local MySQL 8.4)
+`npm run db:build-import` (`db/import_fm.py`) turns the full export into `db/out/import.sql`. Then `npm run db:load` loads it in one transaction, and `db/verify_import.sql` checks every link. Ids are derived from the FileMaker keys, so re-running gives the same ids. The load **replaces** all excavation data, and it refuses to run once the app has recorded edits.
+
+| Imported | Rows | Notes |
+|---|---:|---|
+| Loci | 5,534 | all |
+| Features | 1,606 | 1 empty "ERROR" record skipped; 3 got their season from the open date |
+| Baskets | 38,192 | 37,981 linked to a locus (99.4%); 5,453 sub-baskets linked to their parent |
+| Period readings | 12,684 | from Period/Quant 1–4 |
+| Objects | 9,976 | 728 linked to a pottery type; 2,231 join rows |
+| Strat relations | 20,279 | 18,998 resolved (17,930 exact, 1,068 to the only locus with that number in another season); the rest keep their text |
+| Photo slots | 5,180 | 8,156 links to records, waiting for the photo files (§2a) |
+| Archaeobotany | 18 | with `recorded_snapshot` |
+| Sherd counting | 349 | raw backup in `legacy_record` |
+
+**Duplicates are kept, not dropped.** 25 basket numbers, 48 object numbers and 4 feature numbers belong to two different records. The second record gets `dup_no` = 1 and is listed for review. Exact double entries are skipped: 1 basket and 1 object.
+
+**Clean-ups the importer does on its own, each logged:**
+- A level of `0`, `--` or `none` means "no level" and is left empty.
+- Levels typed without the decimal point are fixed: `31862` → 318.62 (487 values, mostly in area S2).
+- FileMaker line breaks (stored as vertical tabs in CSV) become real line breaks.
+- Basket status `-` becomes `--`.
+- Seasons such as `2015`, `12l` and `12108` are normalized.
+- Area `t2` becomes `T2`.
+
+**Review list:** `review/import-issues.csv` (1,639 rows, opens in Excel) has the table, record, field, original value and the reason for each entry. Main groups:
+- 427 notes in photo fields that aren't photo names ("for publication", "azk-lamps")
+- 211 baskets with no locus found
+- 78 features whose dug-as locus isn't found, plus 69 loci whose final locus isn't found
+- Levels that are text, such as ranges (`320.35 - 320.28`) or "Carbon 14"
+- 19 objects without a serial number, and 7 objects whose basket doesn't exist
+- 9 odd basket status values
+
+Most "dug as locus" values (987) were only FileMaker's empty auto-entered prefix (`AZK/24/S1/L`). They are treated as empty and aren't listed.
+
+**Not imported yet:** `text_reference` (the clickable links inside text) is built by the app, not by the importer. Value lists will be added with the recording screens.
+
 ## 7. Questions: all answered (2026-11-28)
 1. ~~**Quant g.**~~ You didn't recognize the field name. On the basket screens (Desktop and iPad) its label is **"General quantity"**, next to Period 1–3 and Quantity 1–4. It's filled in 5,988 baskets, 99% of them pottery baskets. Where the per-period quantities are also filled, it equals their sum in 91% of cases. **Meaning: the total number of sherds read from the basket.** It becomes `basket.general_quantity`, and Quantity *n* stays paired with Period *n* in `basket_period_reading`.
 2. ~~**CONTACT1–4**~~ These are photo file names, typed so the photo can be found later. **Better idea:** attach the photo itself (see §2a). The camera file name is recorded automatically, so typing is no longer needed.

@@ -10,7 +10,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs"
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "db:build-import": "python -I db/import_fm.py",
+    "db:load": "node --env-file-if-exists=.env.local scripts/load-sql.mjs"
   },
   "dependencies": {
     "mysql2": "^3.24.6",

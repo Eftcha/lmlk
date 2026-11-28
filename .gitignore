@@ -34,8 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
-# review lists with excavation data, generated locally by db/*.py
+# review lists and import files with excavation data, generated locally by db/*.py
 /review/
+/db/out/
 
 # Python
 __pycache__/

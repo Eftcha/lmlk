@@ -187,6 +187,11 @@ CREATE TABLE locus (
   CONSTRAINT fk_locus_final  FOREIGN KEY (final_locus_id) REFERENCES locus(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- DUPLICATES (feature, basket, find_object): FileMaker never enforced unique numbers, so a
+-- few legacy numbers are used by two different records. The first keeps dup_no = 0 and
+-- receives every link made by number; the others get dup_no 1, 2 … and are listed in
+-- legacy_import_issue for review. The app always creates new records with dup_no = 0,
+-- so the unique keys still stop new duplicates.
 -- ---------------------------------------------------------------------
 -- Feature  (FileMaker: Feature, 1,607 records; walls are features)
 -- ---------------------------------------------------------------------
@@ -213,11 +218,11 @@ CREATE TABLE feature (
   course_max            VARCHAR(40)  NULL,
   stone_size            VARCHAR(80)  NULL,
   stone_height          VARCHAR(80)  NULL,
-  length                VARCHAR(40)  NULL,                     -- kept as text: legacy values mix units
-  width                 VARCHAR(40)  NULL,
-  depth                 VARCHAR(40)  NULL,
-  diameter              VARCHAR(40)  NULL,
-  open_date             DATE         NULL,                     -- (FM closing date / open+closing level / floors: always empty → dropped)
+  length                VARCHAR(80)  NULL,                     -- kept as text: legacy values mix units
+  width                 VARCHAR(80)  NULL,
+  depth                 VARCHAR(80)  NULL,
+  diameter              VARCHAR(80)  NULL,
+  open_date             DATE         NULL,                   -- (FM closing date / open+closing level / floors: always empty → dropped)
   description          TEXT         NULL,
   short_description     VARCHAR(500) NULL,
   period                VARCHAR(120) NULL,
@@ -227,14 +232,15 @@ CREATE TABLE feature (
   original_phase        VARCHAR(120) NULL,
   final_feature         VARCHAR(190) NULL,
   relevant_for_report   BOOLEAN      NULL,
+  dup_no                TINYINT UNSIGNED NOT NULL DEFAULT 0,   -- see DUPLICATES note below
   created_at            DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at            DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   created_by            CHAR(36)     NULL,
   updated_by            CHAR(36)     NULL,
   row_version           BIGINT UNSIGNED NOT NULL DEFAULT 0,
   deleted_at            DATETIME(3)  NULL,
-  UNIQUE KEY uq_feature (season_code, area_code, feature_no),
-  UNIQUE KEY uq_feature_code (code),
+  UNIQUE KEY uq_feature (season_code, area_code, feature_no, dup_no),
+  UNIQUE KEY uq_feature_code (code, dup_no),
   KEY ix_feature_rv (row_version),
   CONSTRAINT fk_feature_season FOREIGN KEY (season_code) REFERENCES season(code),
   CONSTRAINT fk_feature_area   FOREIGN KEY (area_code) REFERENCES area(code),
@@ -262,6 +268,8 @@ CREATE TABLE feature_elevation (
 -- Replaces free-text fields: Loci above/below/adjoining/intersects/
 -- intersected by/equals/abuts/abutted by/bonds with/inside, Adjoining Features.
 -- Store each relation once; the inverse (above↔below etc.) is derived in a view.
+-- Reading: `relation` names the FileMaker field of the FROM record that listed the TO
+-- record, e.g. (from L105, 'above', to L101) = "Loci above" of L105 contains 101.
 -- ---------------------------------------------------------------------
 CREATE TABLE strat_relation (
   id             CHAR(36)     NOT NULL PRIMARY KEY,
@@ -290,8 +298,8 @@ CREATE TABLE basket (
   basket_no             VARCHAR(12)  NOT NULL,                   -- normally 5 digits; 37 legacy ones like '78914.1'
   locus_id              CHAR(36)     NULL,                     -- NULL only for unresolved legacy rows
   parent_basket_id      CHAR(36)     NULL,                     -- FM "Related Pottery Basket" (sub-basket)
-  season_code           SMALLINT     NOT NULL,
-  area_code             VARCHAR(8)   NOT NULL,
+  season_code           SMALLINT     NULL,                     -- NULL only for 2 legacy rows; required by the app
+  area_code             VARCHAR(8)   NULL,
   square                VARCHAR(40)  NULL,
   basket_date           DATE         NULL,
   content               VARCHAR(80)  NULL,                     -- VL content: Pottery, Bones …
@@ -308,13 +316,14 @@ CREATE TABLE basket (
                                                                --   total sherds read (99% pottery baskets);
                                                                --   per-period counts are in basket_period_reading
   legacy_locus_text     VARCHAR(40)  NULL,                     -- original FM value, for audit
+  dup_no                TINYINT UNSIGNED NOT NULL DEFAULT 0,   -- see DUPLICATES note above feature
   created_at            DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at            DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   created_by            CHAR(36)     NULL,
   updated_by            CHAR(36)     NULL,
   row_version           BIGINT UNSIGNED NOT NULL DEFAULT 0,
   deleted_at            DATETIME(3)  NULL,
-  UNIQUE KEY uq_basket_no (basket_no),
+  UNIQUE KEY uq_basket_no (basket_no, dup_no),
   KEY ix_basket_locus (locus_id),
   KEY ix_basket_parent (parent_basket_id),
   KEY ix_basket_rv (row_version),
@@ -372,21 +381,23 @@ CREATE TABLE pottery_type (
 -- ---------------------------------------------------------------------
 CREATE TABLE find_object (
   id                    CHAR(36)     NOT NULL PRIMARY KEY,
-  basket_id             CHAR(36)     NOT NULL,
-  serial_no             SMALLINT UNSIGNED NOT NULL,
+  basket_id             CHAR(36)     NULL,                     -- NULL only for 7 legacy objects whose basket is missing
+  serial_no             SMALLINT UNSIGNED NULL,                -- NULL only for 5 legacy objects entered without one
   object_no             VARCHAR(32)  NULL,                     -- '50083/1', maintained by app (basket_no/serial)
+  dup_no                TINYINT UNSIGNED NOT NULL DEFAULT 0,   -- see DUPLICATES note above feature
   object_name           VARCHAR(120) NULL,                     -- FM "Object", VL object
   pottery_type_id       CHAR(36)     NULL,                     -- FM "Type"
   type_text             VARCHAR(80)  NULL,                     -- legacy type value if not in typology
   material              VARCHAR(80)  NULL,
-  material_desc         VARCHAR(190) NULL,
+  material_desc         TEXT         NULL,
   description           TEXT         NULL,
   period                VARCHAR(80)  NULL,
   stratum               VARCHAR(40)  NULL,
   level                 DECIMAL(7,3) NULL,
+  level_raw             VARCHAR(80)  NULL,                     -- original text when level wasn't a plain number
   context               VARCHAR(190) NULL,
   diameter              VARCHAR(40)  NULL,
-  length                VARCHAR(40)  NULL,
+  length                VARCHAR(80)  NULL,
   width                 VARCHAR(40)  NULL,
   weight                VARCHAR(40)  NULL,
   measure_unit          VARCHAR(10)  NULL,                     -- VL mesures: cm/mm/m
@@ -406,7 +417,7 @@ CREATE TABLE find_object (
   updated_by            CHAR(36)     NULL,
   row_version           BIGINT UNSIGNED NOT NULL DEFAULT 0,
   deleted_at            DATETIME(3)  NULL,
-  UNIQUE KEY uq_object (basket_id, serial_no),
+  UNIQUE KEY uq_object (basket_id, serial_no, dup_no),
   KEY ix_object_rv (row_version),
   CONSTRAINT fk_object_basket FOREIGN KEY (basket_id) REFERENCES basket(id),
   CONSTRAINT fk_object_type   FOREIGN KEY (pottery_type_id) REFERENCES pottery_type(id)
@@ -418,8 +429,8 @@ CREATE TABLE object_join (
   object_id      CHAR(36)     NOT NULL,
   seq            TINYINT UNSIGNED NOT NULL,
   joined_basket_id CHAR(36)   NULL,
-  joined_basket_text VARCHAR(40) NULL,                         -- legacy value if unresolved
-  level_locus    VARCHAR(80)  NULL,
+  joined_basket_text VARCHAR(190) NULL,                        -- legacy value if unresolved
+  level_locus    VARCHAR(190) NULL,
   row_version    BIGINT UNSIGNED NOT NULL DEFAULT 0,
   deleted_at     DATETIME(3)  NULL,
   UNIQUE KEY uq_oj (object_id, seq),
@@ -479,7 +490,7 @@ CREATE TABLE media (
   byte_size       INT UNSIGNED NULL,
   width_px        INT UNSIGNED NULL,
   height_px       INT UNSIGNED NULL,
-  photo_ref       VARCHAR(80)  NULL,                           -- legacy FM CONTACT1–4 / Contact number ('IMG_7393', 'ON9A2337', '6836')
+  photo_ref       VARCHAR(120) NULL,                          -- legacy FM CONTACT1–4 / Contact number ('IMG_7393', 'ON9A2337', '6836')
   caption         TEXT         NULL,
   season_code     SMALLINT     NULL,
   area_code       VARCHAR(8)   NULL,
