@@ -3,6 +3,7 @@
 //
 //   npm run railway:upload-media            (reads .env.railway: S3_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)
 //   npm run railway:upload-media -- --dry   (only counts what would be uploaded)
+//   npm run railway:upload-media -- --parallel=64   (files sent at once; default 32)
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -67,7 +68,9 @@ if (dry || !todo.length) process.exit(0);
 let done = 0, sent = 0, failed = 0;
 const started = Date.now();
 let next = 0;
-await Promise.all(Array.from({ length: 8 }, async () => {
+// Many small files: the wait per request, not the line speed, limits the rate, so send many at once.
+const parallel = Number(process.argv.find((a) => a.startsWith("--parallel="))?.slice(11)) || 32;
+await Promise.all(Array.from({ length: parallel }, async () => {
   while (next < todo.length) {
     const f = todo[next++];
     try {
