@@ -13,12 +13,7 @@ export function Logo({ withText = true }: { withText?: boolean }) {
   return (
     <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="Tellbook home">
       <TellbookMark className={withText ? "h-6 w-auto" : "h-5 w-auto"} />
-      {withText && (
-        <span className="leading-tight">
-          Tellbook
-          <span className="block text-[11px] font-normal text-muted-foreground">Tel Azekah excavation</span>
-        </span>
-      )}
+      {withText && <span className="text-[15px] leading-tight">Tellbook</span>}
     </Link>
   );
 }

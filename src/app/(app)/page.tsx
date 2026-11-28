@@ -35,7 +35,6 @@ async function Overview() {
     <div className="space-y-6">
       <div className="rounded-2xl border bg-[radial-gradient(ellipse_at_top_left,var(--accent),transparent_65%)] p-6 sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{greeting}, {user.name.split(" ")[0]}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Tellbook · Tel Azekah excavation</p>
         <div className="mt-5 max-w-xl">
           <SearchButton className="h-11 bg-card text-base shadow-xs" />
           <p className="mt-2 text-xs text-muted-foreground">

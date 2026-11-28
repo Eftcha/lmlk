@@ -8,7 +8,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: { default: "Tellbook", template: "%s · Tellbook" },
-  description: "Tellbook — excavation recording for Tel Azekah",
+  description: "Tellbook — excavation recording",
 };
 
 export const viewport: Viewport = {
