@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { FilterBar, Thumb } from "@/components/filter-bar";
+import { NewButton } from "@/components/record";
 import { A, PageHeader, Pager, Skeleton, Table } from "@/components/ui";
 import { listTypes } from "@/lib/data";
 import { keep, str, type SP } from "@/lib/params";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Pottery types" };
 export default function Page({ searchParams }: PageProps<"/types">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Pottery types" />
+      <PageHeader title="Pottery types" actions={<Suspense fallback={null}><NewButton href="/new/type">New type</NewButton></Suspense>} />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>

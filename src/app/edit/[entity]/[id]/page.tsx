@@ -11,10 +11,10 @@ import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
 import { isUuid } from "@/lib/ids";
 import { detailHref } from "@/lib/urls";
 
-export default function Page({ params }: PageProps<"/edit/[entity]/[id]">) {
+export default function Page({ params, searchParams }: PageProps<"/edit/[entity]/[id]">) {
   return (
     <Suspense fallback={<Skeleton />}>
-      <Edit params={params} />
+      <Edit params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -23,8 +23,9 @@ const TITLE_COLS: Record<EntityKey, string> = {
   locus: "code", feature: "code", basket: "basket_no", object: "object_no", pottery_type: "type_code", archaeobotany: "id",
 };
 
-async function Edit({ params }: { params: PageProps<"/edit/[entity]/[id]">["params"] }) {
-  const { entity, id } = await params;
+async function Edit({ params, searchParams }: Pick<PageProps<"/edit/[entity]/[id]">, "params" | "searchParams">) {
+  const [{ entity, id }, sp] = await Promise.all([params, searchParams]);
+  const justCreated = sp.new === "1";
   const def = ENTITIES[entity as EntityKey];
   if (!def || !isUuid(id)) return <NotFound what="Record" />;
   if (!editingEnabled()) {
@@ -41,9 +42,14 @@ async function Edit({ params }: { params: PageProps<"/edit/[entity]/[id]">["para
   const back = detailHref(def.key, row);
   return (
     <div className="space-y-4">
-      <PageHeader kicker={<Link href={back} className="hover:underline">← Back without saving</Link>} title={`Edit ${def.label.toLowerCase()} ${String(row[TITLE_COLS[def.key]])}`}>
+      <PageHeader kicker={<Link href={back} className="hover:underline">← Back without saving</Link>} title={def.key === "archaeobotany" ? "Edit archaeobotany sample" : `Edit ${def.label.toLowerCase()} ${String(row[TITLE_COLS[def.key]])}`}>
         <span className="text-zinc-500">Number, season and area are fixed. Every change is kept in the record&apos;s change history.</span>
       </PageHeader>
+      {justCreated && (
+        <p className="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-200">
+          Created. Fill in the rest of the record now, or <Link href={back} className="font-medium underline">open it</Link> and come back later.
+        </p>
+      )}
       <EditForm entity={def.key} id={id} version={Number(row.row_version)} sections={sections(def)} initial={initial} suggestions={sug} cancelHref={back} />
     </div>
   );

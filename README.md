@@ -66,6 +66,21 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   where `EDITING_ENABLED=true` is set (it is in this PC's `.env.local`); keep it off on Railway until sign-in exists.
   Each save records old and new values in `change_log` and is refused if someone else saved the record first.
   Season, area and record numbers, stratigraphic relations, elevations, pottery readings and joins are not editable yet.
+
+### Creating records (`/new/<type>`, same EDITING_ENABLED switch)
+
+| Where | Button | What it does |
+|---|---|---|
+| Loci list | + New locus | Season, area, next free locus number in that area (numbers run on across seasons) |
+| Features list / a locus | + New feature / + Feature dug as this | Next free feature number (500–999); from a locus it is linked as "dug as" |
+| A locus | + Basket | FileMaker's "NB": basket in this locus; suggests the next free number in the area's basket block |
+| A basket | + Sub-basket | Copies locus, area, square, season and both levels from the parent (not offered on a sub-basket) |
+| A basket | + Object | Serial suggested by material group: 1–39 clay/pottery, 40s bone/shell, 50s stone, 60–79 metal, 80s beads |
+| A basket | + Botany sample | Archaeobotany sample from this basket |
+| Types list | + New type | Pottery type code must be new |
+
+Every suggested number can be changed; the save refuses a number that is already used and links to that record.
+After creating, the full edit form opens. Choosing season 27 (the next one) adds the new season automatically.
 Results and the review list are described in [docs/schema-design.md §6a](docs/schema-design.md).
 
 ## Deploy on Railway (first time)

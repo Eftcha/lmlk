@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { EditButton, History, NotFound, Photos, RecordSections, Stratigraphy } from "@/components/record";
+import { EditButton, History, NewButton, NotFound, Photos, RecordSections, Stratigraphy } from "@/components/record";
 import { Thumb } from "@/components/filter-bar";
 import { A, Badge, Empty, KV, PageHeader, Section, Skeleton, Table } from "@/components/ui";
 import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, objectsOfLocus } from "@/lib/data";
@@ -29,7 +29,7 @@ async function Locus({ params }: { params: PageProps<"/loci/[season]/[area]/[no]
       <PageHeader
         kicker={<Link href={`/loci?season=${s}&area=${encodeURIComponent(a)}`} className="hover:underline">Loci · season {s} · area {a}</Link>}
         title={String(l.code)}
-        actions={<EditButton href={editHref("locus", id)} />}
+        actions={<><NewButton href={`/new/basket?locus=${id}`}>Basket</NewButton><NewButton href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton><EditButton href={editHref("locus", id)} /></>}
       >
         {l.locus_type ? <Badge tone="blue">{String(l.locus_type)}</Badge> : null}
         {l.phase ? <Badge>Phase {String(l.phase)}</Badge> : null}

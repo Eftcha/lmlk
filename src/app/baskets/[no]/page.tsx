@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Thumb } from "@/components/filter-bar";
-import { DupNotice, EditButton, History, NotFound, Photos, RecordSections } from "@/components/record";
+import { DupNotice, EditButton, History, NewButton, NotFound, Photos, RecordSections } from "@/components/record";
 import { A, Badge, Empty, KV, PageHeader, Section, Skeleton, Table } from "@/components/ui";
 import { botanyOfBasket, getBasket, objectsOfBasket, readingsOf, subBaskets } from "@/lib/data";
 import { fmtDate, fmtNum, STATUS_LABEL } from "@/lib/format";
@@ -32,7 +32,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
       <PageHeader
         kicker={<>Basket · season {String(b.season_code ?? "?")} · area {String(b.area_code ?? "?")}</>}
         title={`Basket ${no}`}
-        actions={<EditButton href={editHref("basket", id)} />}
+        actions={<>{!b.parent_basket_id && <NewButton href={`/new/basket?parent=${id}`}>Sub-basket</NewButton>}<NewButton href={`/new/object?basket=${id}`}>Object</NewButton><NewButton href={`/new/sample?basket=${id}`}>Botany sample</NewButton><EditButton href={editHref("basket", id)} /></>}
       >
         {b.content ? <Badge tone="blue">{String(b.content)}</Badge> : null}
         {b.status ? <Badge tone={b.status === "+" ? "green" : "zinc"}>{b.status as string} {STATUS_LABEL[String(b.status)] ?? ""}</Badge> : null}

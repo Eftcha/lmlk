@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue } from "@/components/ui";
 import { historyOf, photosFor, relationsFor, RELATION_LABEL } from "@/lib/data";
 import { editingEnabled } from "@/lib/editing";
@@ -118,7 +119,12 @@ export async function History({ entity, id }: { entity: EntityKey; id: string })
   return (
     <Section title="Change history">
       <ul className="space-y-1 text-sm">
-        {rows.map((r, i) => (
+        {rows.map((r, i) => r.field_name == null ? (
+          <li key={i} className="flex flex-wrap gap-x-2">
+            <span className="text-zinc-500">{String(r.server_time).slice(0, 16)}</span>
+            <span className="font-medium">Record {String(r.new_value ?? "changed")}</span>
+          </li>
+        ) : (
           <li key={i} className="flex flex-wrap gap-x-2">
             <span className="text-zinc-500">{String(r.server_time).slice(0, 16)}</span>
             <span className="font-medium">{label(String(r.field_name))}</span>
@@ -129,6 +135,13 @@ export async function History({ entity, id }: { entity: EntityKey; id: string })
       </ul>
     </Section>
   );
+}
+
+/** Decided per request (not at build time), so EDITING_ENABLED can be changed on the server. */
+export async function NewButton({ href, children }: { href: string; children: React.ReactNode }) {
+  await connection();
+  if (!editingEnabled()) return null;
+  return <Link href={href} className={btn}>+ {children}</Link>;
 }
 
 export function EditButton({ href }: { href: string }) {
