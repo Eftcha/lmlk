@@ -20,6 +20,17 @@ npm run dev                      # http://localhost:3000
 
 `npm run db:migrate -- --list` shows which migrations are applied, without changing anything.
 
+### Local MySQL on this PC
+
+A portable MySQL 8.4 lives outside the repo in `..\.mysql-local\` (port 3307, reachable only from this PC).
+Start it in its own PowerShell window and leave that window open while you work; Ctrl+C stops it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "..\.mysql-local\start-mysql.ps1"
+```
+
+`.env.local` already points at it (database `azekah`). Deleting the `.mysql-local` folder removes MySQL and its data completely.
+
 ## Deploy on Railway (first time)
 
 1. In Railway, create a project, then **+ Create → Database → MySQL**.
