@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue } from "@/components/ui";
+import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue } from "@/components/app-ui";
 import { historyOf, photosFor, relationsFor, RELATION_LABEL } from "@/lib/data";
 import { currentUser } from "@/lib/auth";
 import { can, type Entity } from "@/lib/permissions";
@@ -23,6 +23,8 @@ export async function RecordSections({ entity, row, ctx, only, skip }: {
     <>
       {sections(def)
         .filter(([name]) => (!only || only.includes(name)) && !skip?.includes(name))
+        // Sections with nothing recorded are left out; the Edit form still shows every field.
+        .filter(([, fields]) => fields.some((f) => formatValue(f, row[f.col]) !== ""))
         .map(([name, fields]) => (
           <Section key={name} title={name}>
             <FieldGrid fields={fields} row={row} links={links} />
@@ -56,22 +58,22 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <h3 className="mb-2 text-xs font-medium text-zinc-500">Recorded on this record</h3>
+            <h3 className="mb-2 text-xs font-medium text-muted-foreground">Recorded on this record</h3>
             {!own.length ? <Empty>None.</Empty> : (
               <dl className="space-y-1.5 text-sm">
                 {group(own).map(([rel, rs]) => (
                   <div key={rel} className="flex gap-3">
-                    <dt className="w-28 shrink-0 text-zinc-500">{RELATION_LABEL[rel] ?? rel}</dt>
+                    <dt className="w-28 shrink-0 text-muted-foreground">{RELATION_LABEL[rel] ?? rel}</dt>
                     <dd className="flex flex-wrap gap-x-3 gap-y-1">
                       {rs.map((r, i) =>
                         r.target ? (
                           <span key={i}>
                             <A href={hrefForCode(String(r.target))}>{String(r.target).replace(/^AZK\//, "")}</A>
                             {r.is_uncertain ? "?" : ""}
-                            {r.raw_text ? <span className="ml-1 text-xs text-zinc-500" title="Written in FileMaker as">({String(r.raw_text)})</span> : null}
+                            {r.raw_text ? <span className="ml-1 text-xs text-muted-foreground" title="Written in FileMaker as">({String(r.raw_text)})</span> : null}
                           </span>
                         ) : (
-                          <span key={i} className="underline decoration-dotted decoration-zinc-400" title="Could not be matched to a record">
+                          <span key={i} className="underline decoration-dotted decoration-muted-foreground/60" title="Could not be matched to a record">
                             {String(r.raw_text)}
                           </span>
                         ),
@@ -83,12 +85,12 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
             )}
           </div>
           <div>
-            <h3 className="mb-2 text-xs font-medium text-zinc-500">Recorded on other records, pointing here</h3>
+            <h3 className="mb-2 text-xs font-medium text-muted-foreground">Recorded on other records, pointing here</h3>
             {!incoming.length ? <Empty>None.</Empty> : (
               <dl className="space-y-1.5 text-sm">
                 {group(incoming).map(([rel, rs]) => (
                   <div key={rel} className="flex gap-3">
-                    <dt className="w-28 shrink-0 text-zinc-500">listed as {RELATION_LABEL[rel]?.toLowerCase() ?? rel} by</dt>
+                    <dt className="w-28 shrink-0 text-muted-foreground">listed as {RELATION_LABEL[rel]?.toLowerCase() ?? rel} by</dt>
                     <dd className="flex flex-wrap gap-x-3 gap-y-1">
                       {rs.map((r, i) => (
                         <span key={i}>
@@ -122,14 +124,14 @@ export async function History({ entity, id }: { entity: EntityKey; id: string })
       <ul className="space-y-1 text-sm">
         {rows.map((r, i) => r.field_name == null ? (
           <li key={i} className="flex flex-wrap gap-x-2">
-            <span className="text-zinc-500">{String(r.server_time).slice(0, 16)}</span>
+            <span className="text-muted-foreground">{String(r.server_time).slice(0, 16)}</span>
             <span className="font-medium">Record {String(r.new_value ?? "changed")}</span>
           </li>
         ) : (
           <li key={i} className="flex flex-wrap gap-x-2">
-            <span className="text-zinc-500">{String(r.server_time).slice(0, 16)}</span>
+            <span className="text-muted-foreground">{String(r.server_time).slice(0, 16)}</span>
             <span className="font-medium">{label(String(r.field_name))}</span>
-            <span className="text-zinc-500 line-through">{fmt(String(r.field_name), r.old_value).slice(0, 80)}</span>
+            <span className="text-muted-foreground line-through">{fmt(String(r.field_name), r.old_value).slice(0, 80)}</span>
             <span>→ {fmt(String(r.field_name), r.new_value).slice(0, 80)}</span>
           </li>
         ))}
@@ -165,7 +167,7 @@ export function NotFound({ what }: { what: string }) {
   return (
     <div className="space-y-2">
       <h1 className="text-xl font-semibold">{what} not found</h1>
-      <p className="text-sm text-zinc-500">Check the number, or search from the lists.</p>
+      <p className="text-sm text-muted-foreground">Check the number, or search from the lists.</p>
     </div>
   );
 }

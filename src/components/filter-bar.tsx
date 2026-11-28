@@ -1,36 +1,65 @@
 import Link from "next/link";
-import { btn, btnPrimary } from "@/components/ui";
+import { Search, X } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type Select = { name: string; label: string; options: string[]; value?: string };
 
+const field =
+  "h-9 rounded-lg border border-input bg-background px-2.5 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 pointer-coarse:h-11";
+
 /** A plain GET form, so filters live in the address and can be bookmarked or shared. */
 export function FilterBar({ path, q, placeholder, selects }: { path: string; q?: string; placeholder: string; selects: Select[] }) {
-  const input = "rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950";
+  const active = selects.filter((s) => s.value);
   return (
-    <form action={path} className="flex flex-wrap items-end gap-2">
-      <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-zinc-500">
-        Search
-        <input name="q" defaultValue={q} placeholder={placeholder} className={input} />
-      </label>
-      {selects.map((s) => (
-        <label key={s.name} className="flex flex-col gap-1 text-xs text-zinc-500">
-          {s.label}
-          <select name={s.name} defaultValue={s.value ?? ""} className={input}>
-            <option value="">All</option>
-            {s.options.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
+    <div className="space-y-2">
+      <form action={path} className="flex flex-wrap items-end gap-2">
+        <label className="relative min-w-52 flex-1">
+          <span className="sr-only">Search</span>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input name="q" defaultValue={q} placeholder={placeholder} className={cn(field, "w-full pl-8")} />
         </label>
-      ))}
-      <button className={btnPrimary}>Show</button>
-      <Link href={path} className={btn}>Clear</Link>
-    </form>
+        {selects.map((s) => (
+          <label key={s.name} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+            {s.label}
+            <select name={s.name} defaultValue={s.value ?? ""} className={cn(field, "min-w-24 text-foreground")}>
+              <option value="">All</option>
+              {s.options.map((o) => (
+                <option key={o} value={o}>{o}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <button className={buttonVariants()}>Show</button>
+      </form>
+      {(active.length > 0 || q) && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {q && <Chip label={`“${q}”`} href={hrefWithout(path, q, selects, "q")} />}
+          {active.map((s) => <Chip key={s.name} label={`${s.label}: ${s.value}`} href={hrefWithout(path, q, selects, s.name)} />)}
+          <Link href={path} className="ml-1 text-muted-foreground hover:text-foreground hover:underline">Clear all</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function hrefWithout(path: string, q: string | undefined, selects: Select[], drop: string) {
+  const p = new URLSearchParams();
+  if (q && drop !== "q") p.set("q", q);
+  for (const s of selects) if (s.value && s.name !== drop) p.set(s.name, s.value);
+  return p.size ? `${path}?${p}` : path;
+}
+
+function Chip({ label, href }: { label: string; href: string }) {
+  return (
+    <Link href={href} className="inline-flex items-center gap-1 rounded-full border bg-accent px-2.5 py-1 font-medium text-accent-foreground hover:border-ring" title="Remove this filter">
+      {label} <X className="size-3" />
+    </Link>
   );
 }
 
 export function Thumb({ id }: { id: unknown }) {
-  if (!id) return <div className="h-10 w-10 rounded bg-zinc-100 dark:bg-zinc-900" />;
+  if (!id) return <div className="size-10 rounded-md bg-muted" />;
   // eslint-disable-next-line @next/next/no-img-element -- served by our own /media route
-  return <img src={`/media/${id}/thumb`} alt="" loading="lazy" className="h-10 w-10 rounded bg-zinc-100 object-cover dark:bg-zinc-900" />;
+  return <img src={`/media/${id}/thumb`} alt="" loading="lazy" className="size-10 rounded-md bg-muted object-cover ring-1 ring-border" />;
 }

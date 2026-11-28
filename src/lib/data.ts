@@ -1,7 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { db } from "@/lib/db";
-import type { PhotoItem } from "@/components/ui";
+import type { PhotoItem } from "@/components/app-ui";
 
 type Row = RowDataPacket & Record<string, unknown>;
 export type ListParams = { q?: string; season?: string; area?: string; page?: string; extra?: Record<string, string | undefined> };

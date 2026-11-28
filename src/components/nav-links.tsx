@@ -2,42 +2,78 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Boxes, Castle, Gem, Layers, Leaf, LayoutDashboard, Shapes, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-const LINKS = [
-  ["/loci", "Loci"],
-  ["/features", "Features"],
-  ["/baskets", "Baskets"],
-  ["/objects", "Objects"],
-  ["/types", "Types"],
-  ["/botany", "Botany"],
-] as const;
+export const NAV: { to: string; label: string; icon: LucideIcon; mobile?: boolean }[] = [
+  { to: "/", label: "Overview", icon: LayoutDashboard },
+  { to: "/loci", label: "Loci", icon: Layers, mobile: true },
+  { to: "/features", label: "Features", icon: Castle, mobile: true },
+  { to: "/baskets", label: "Baskets", icon: Boxes, mobile: true },
+  { to: "/objects", label: "Objects", icon: Gem, mobile: true },
+  { to: "/types", label: "Pottery types", icon: Shapes },
+  { to: "/botany", label: "Archaeobotany", icon: Leaf },
+];
 
-/** Same links without the active highlight, shown while the address is not known yet. */
-export function NavLinksFallback() {
-  return <Links path="" />;
+const isActive = (path: string, to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(to + "/"));
+
+/** Sidebar navigation (desktop). `collapsed` shows icons only. */
+export function SidebarNav({ collapsed = false }: { collapsed?: boolean }) {
+  const path = usePathname();
+  return <SidebarLinks path={path} collapsed={collapsed} />;
 }
 
-export function NavLinks() {
-  return <Links path={usePathname()} />;
+export function SidebarNavFallback({ collapsed = false }: { collapsed?: boolean }) {
+  return <SidebarLinks path="" collapsed={collapsed} />;
 }
 
-function Links({ path }: { path: string }) {
+function SidebarLinks({ path, collapsed }: { path: string; collapsed: boolean }) {
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto text-sm">
-      {LINKS.map(([to, label]) => {
-        const active = path === to || path.startsWith(to + "/");
+    <nav className="flex flex-col gap-0.5">
+      {NAV.map(({ to, label, icon: Icon }) => {
+        const active = isActive(path, to);
         return (
           <Link
             key={to}
             href={to}
-            className={`whitespace-nowrap rounded-md px-2.5 py-1.5 ${
-              active ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            }`}
+            title={collapsed ? label : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+              active ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-xs" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              collapsed && "justify-center px-0",
+            )}
           >
-            {label}
+            <Icon className="size-4 shrink-0" />
+            {!collapsed && <span>{label}</span>}
           </Link>
         );
       })}
     </nav>
+  );
+}
+
+/** Bottom tab bar on tablets and phones: the four lists people use all day, within thumb reach. */
+export function BottomTabs() {
+  const path = usePathname();
+  return <BottomLinks path={path} />;
+}
+
+export function BottomTabsFallback() {
+  return <BottomLinks path="" />;
+}
+
+function BottomLinks({ path }: { path: string }) {
+  return (
+    <>
+      {NAV.filter((n) => n.mobile).map(({ to, label, icon: Icon }) => {
+        const active = isActive(path, to);
+        return (
+          <Link key={to} href={to} className={cn("flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}>
+            <Icon className={cn("size-5", active && "stroke-[2.25]")} />
+            {label}
+          </Link>
+        );
+      })}
+    </>
   );
 }

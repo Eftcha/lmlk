@@ -84,6 +84,15 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
    Run it again after every `npm run db:load`; files already processed are skipped.
 3. Open any locus, feature, basket or object to see its images.
 
+## Look and navigation
+
+- Components: shadcn/ui (Radix) in `src/components/ui/`, icons from Lucide; app-level pieces in `src/components/app-ui.tsx`.
+- Theme tokens in `src/app/globals.css`: warm stone neutrals with a terracotta accent; **light**, **dark** and
+  **Sun** (high contrast for bright daylight), chosen from the sun/moon button or following the device.
+- Desktop: collapsible sidebar. Tablets and phones: top bar plus a bottom tab bar; buttons grow to 44 px on touch screens.
+- **Ctrl+K** (or `/`) opens the command palette: type `12/W1/L105`, `L105`, `50083`, `50083/1`, a type code or a word.
+- Saving or creating a record shows a short confirmation at the top of the screen.
+
 ## Record screens
 
 - Lists: `/loci`, `/features`, `/baskets`, `/objects`, `/types`, `/botany`, with search, season/area filters and paging.

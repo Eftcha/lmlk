@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import { cookies } from "next/headers";
+import { Logo } from "@/components/sidebar";
 import { googleConfigured, TRIED_COOKIE } from "@/lib/google";
 import { str, type SP } from "@/lib/params";
 
@@ -20,12 +21,15 @@ const ERRORS: Record<string, string> = {
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <div className="mx-auto mt-16 max-w-sm rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
-      <h1 className="text-xl font-semibold">Tel Azekah Excavation Database</h1>
-      <p className="mt-1 text-sm text-zinc-500">Sign in with the Google account the team has on its list.</p>
-      <Suspense fallback={null}>
-        <LoginBody searchParams={searchParams} />
-      </Suspense>
+    <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--accent),transparent_60%)] px-4">
+      <div className="w-full max-w-sm rounded-2xl border bg-card p-7 shadow-sm">
+        <Logo />
+        <h1 className="mt-6 text-xl font-semibold tracking-tight">Sign in</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Use the Google account the team has on its list.</p>
+        <Suspense fallback={null}>
+          <LoginBody searchParams={searchParams} />
+        </Suspense>
+      </div>
     </div>
   );
 }
@@ -52,11 +56,11 @@ async function LoginBody({ searchParams }: { searchParams: Promise<SP> }) {
           {tried && error === "not_registered" && <> If you have another Google account, sign in with that one instead.</>}
         </p>
       )}
-      {str(sp, "signed_out") && <p className="mt-4 text-sm text-zinc-500">You are signed out.</p>}
+      {str(sp, "signed_out") && <p className="mt-4 text-sm text-muted-foreground">You are signed out.</p>}
       <a
         href={`/auth/google/start?next=${encodeURIComponent(next)}`}
         aria-disabled={!googleConfigured()}
-        className="mt-6 flex w-full items-center justify-center gap-3 rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        className="mt-6 flex h-11 w-full items-center justify-center gap-3 rounded-lg border border-input bg-background px-4 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted"
       >
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z" />

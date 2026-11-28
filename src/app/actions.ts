@@ -111,5 +111,5 @@ export async function saveRecord(_prev: SaveState, form: FormData): Promise<Save
   } finally {
     conn.release();
   }
-  redirect(target);
+  redirect(`${target}${target.includes("?") ? "&" : "?"}saved=1`);
 }
