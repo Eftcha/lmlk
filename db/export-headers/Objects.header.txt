@@ -1,0 +1,72 @@
+0	Area	Text	Normal
+1	Basket Number	Number	Normal
+2	Burnished	Text	Normal
+3	Contact number	Text	Normal
+4	CONTACT2	Text	Normal
+5	CONTACT3	Text	Normal
+6	CONTACT4	Text	Normal
+7	Context	Text	Normal
+8	date of change	Text	Normal
+9	Diameter	Text	Normal
+10	Drawn	Text	Normal
+11	empty	Text	Normal
+12	Field 106	Text	Normal
+13	Field 96	Text	Normal
+14	Field 97	Text	Normal
+15	Included in Azekah I	Text	Normal
+16	Joining Bascket	Text	Normal
+17	Joining Bascket 10	Text	Normal
+18	Joining Bascket 11	Text	Normal
+19	Joining Bascket 12	Text	Normal
+20	Joining Bascket 13	Text	Normal
+21	Joining Bascket 14	Text	Normal
+22	Joining Bascket 15	Text	Normal
+23	Joining Bascket 2	Text	Normal
+24	Joining Bascket 3	Text	Normal
+25	Joining Bascket 4	Text	Normal
+26	Joining Bascket 5	Text	Normal
+27	Joining Bascket 6	Text	Normal
+28	Joining Bascket 7	Text	Normal
+29	Joining Bascket 8	Text	Normal
+30	Joining Bascket 9	Text	Normal
+31	Length	Text	Normal
+32	Level	Text	Normal
+33	Level locus	Text	Normal
+34	Level locus 10	Text	Normal
+35	Level locus 11	Text	Normal
+36	Level locus 12	Text	Normal
+37	Level locus 13	Text	Normal
+38	Level locus 14	Text	Normal
+39	Level locus 15	Text	Normal
+40	Level locus 2	Text	Normal
+41	Level locus 3	Text	Normal
+42	Level locus 4	Text	Normal
+43	Level locus 5	Text	Normal
+44	Level locus 6	Text	Normal
+45	Level locus 7	Text	Normal
+46	Level locus 8	Text	Normal
+47	Level locus 9	Text	Normal
+48	list	Text	Normal
+49	Located	Text	Normal
+50	Location	Text	Normal
+51	Locus	Text	Normal
+52	Material	Text	Normal
+53	Material desc.	Text	Normal
+54	Measure	Text	Normal
+55	Measures Weight	Text	Normal
+56	Object	Text	Normal
+57	Object description	Text	Normal
+58	Object number	Text	Calculated
+59	Period	Text	Normal
+60	Period2	Text	Normal
+61	Pictured	Text	Normal
+62	Relevant for spatial plan	Text	Normal
+63	Serial Number	Number	Normal
+64	Slipped	Text	Normal
+65	Stratum	Text	Normal
+66	Taken to research	Text	Normal
+67	time of change	Text	Normal
+68	Type	Text	Normal
+69	user	Text	Normal
+70	Weight	Text	Normal
+71	Width	Text	Normal

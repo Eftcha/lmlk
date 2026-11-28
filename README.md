@@ -1,0 +1,36 @@
+# Azekah Database (web)
+
+The web app that replaces the Tel Azekah FileMaker database (`Azekah Database_UNITED_10NOV26.fmp12`).
+Next.js 16 + MySQL 8, deployed on Railway.
+
+- Design and data findings: [docs/schema-design.md](docs/schema-design.md)
+- Database tables: [db/migrations/](db/migrations/) (`0001_initial.sql` is the full first schema)
+- FileMaker export readers and profilers: `db/*.py`
+
+## Run it on your PC
+
+Needs Node.js 22 or newer.
+
+```powershell
+npm install
+copy .env.example .env.local     # then put the database address in .env.local
+npm run db:migrate               # creates the tables (safe to run again)
+npm run dev                      # http://localhost:3000
+```
+
+`npm run db:migrate -- --list` shows which migrations are applied, without changing anything.
+
+## Deploy on Railway (first time)
+
+1. In Railway, create a project, then **+ Create → Database → MySQL**.
+2. **+ Create → GitHub Repo** and pick this repository. Railway reads `railway.json`:
+   it builds the app, runs `npm run db:migrate` before each deploy, and checks `/api/health`.
+3. On the new web service → **Variables**, add `DATABASE_URL` with the value `${{MySQL.MYSQL_URL}}`.
+4. On the web service → **Settings → Networking → Generate Domain** to get a public address.
+
+Every push to the `main` branch then deploys automatically.
+
+## Changing the database
+
+Never edit a migration that has already run on Railway. Add a new file such as
+`db/migrations/0002_add_something.sql`; the next deploy applies it.

@@ -1,0 +1,20 @@
+0	Base	Text	Normal
+1	Body	Text	Normal
+2	Burnished	Text	Normal
+3	Class	Text	Normal
+4	Decoration	Text	Normal
+5	Description	Text	Normal
+6	Fabric	Text	Normal
+7	General type	Text	Normal
+8	Handle	Text	Normal
+9	If special for type	Text	Normal
+10	List of vessels	Text	Normal
+11	Main feature	Text	Normal
+12	Measurements	Text	Normal
+13	Period	Text	Normal
+14	References	Text	Normal
+15	Rim	Text	Normal
+16	Slipped	Text	Normal
+17	Sub sub type	Text	Normal
+18	Sub type	Text	Normal
+19	Type	Text	Normal

@@ -1,0 +1,67 @@
+0	AAEMPTY	Text	Normal
+1	Abuts	Text	Normal
+2	Abutted by	Text	Normal
+3	Adjoining Features	Text	Normal
+4	Adjoining Loci	Text	Normal
+5	AREA1	Text	Normal
+6	BINDING	Text	Normal
+7	Bonds with	Text	Normal
+8	Building Technique	Text	Normal
+9	Clos. Floor	Text	Normal
+10	closing date	Date	Normal
+11	closing level	Number	Normal
+12	Complex	Text	Normal
+13	Construction Phase	Text	Normal
+14	CONTACT1	Text	Normal
+15	CONTACT2	Text	Normal
+16	CONTACT3	Text	Normal
+17	CONTACT4	Text	Normal
+18	COURSE_MAX	Text	Normal
+19	COURSE_MIN	Text	Normal
+20	Deliniation	Text	Normal
+21	Depth	Text	Normal
+22	Description	Text	Normal
+23	Diameter	Text	Normal
+24	Dug as Locus	Text	Normal
+25	ELEVATION1	Number	Normal
+26	ELEVATION2	Number	Normal
+27	ELEVATION3	Number	Normal
+28	ELEVATION4	Number	Normal
+29	ELEVATION5	Number	Normal
+30	Equals	Text	Normal
+31	FEATURE COMPLETE	Text	Normal
+32	Feature No	Text	Normal
+33	Final feature	Text	Normal
+34	FOUNDATIONS	Text	Normal
+35	GO UP	Text	Normal
+36	Intersected by	Text	Normal
+37	Intersects	Text	Normal
+38	Length	Text	Normal
+39	Loci above	Text	Normal
+40	Loci Below	Text	Normal
+41	Loci inside	Text	Normal
+42	MATERIAL	Text	Normal
+43	open date	Date	Normal
+44	open level	Number	Normal
+45	Open. Floor	Text	Normal
+46	ORIGINAL PHASE	Text	Normal
+47	Period	Text	Normal
+48	Phase	Text	Normal
+49	Relevant for Report 1	Text	Normal
+50	Season	Text	Normal
+51	Short description	Text	Normal
+52	Square	Text	Normal
+53	STATUS	Text	Normal
+54	STONE HIGHT	Text	Normal
+55	STONE SIZE	Text	Normal
+56	Stratum	Text	Normal
+57	Type	Text	Normal
+58	Type of floor	Text	Normal
+59	Type of pit	Text	Normal
+60	Unit	Text	Normal
+61	WAS TAKEN	Text	Normal
+62	WAS TAKEN2	Text	Normal
+63	WAS TAKEN3	Text	Normal
+64	WAS TAKEN4	Text	Normal
+65	WAS TAKEN5	Text	Normal
+66	Width	Text	Normal

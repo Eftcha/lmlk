@@ -1,0 +1,148 @@
+0	all Periods	Text	Calculated
+1	AREA1	Text	Normal
+2	Basket Number	Number	Normal
+3	Code1	Text	Normal
+4	Code10	Text	Normal
+5	Code2	Text	Normal
+6	Code3	Text	Normal
+7	Code4	Text	Normal
+8	Code5	Text	Normal
+9	Code6	Text	Normal
+10	Code7	Text	Normal
+11	Code8	Text	Normal
+12	Code9	Text	Normal
+13	Comment	Text	Normal
+14	Content	Text	Normal
+15	date	Date	Normal
+16	date of change	Text	Normal
+17	Description13	Text	Normal
+18	Description14	Text	Normal
+19	Description15	Text	Normal
+20	Description16	Text	Normal
+21	Description17	Text	Normal
+22	Description18	Text	Normal
+23	Description19	Text	Normal
+24	Description20	Text	Normal
+25	Description21	Text	Normal
+26	Description22	Text	Normal
+27	Description23	Text	Normal
+28	Description24	Text	Normal
+29	Description25	Text	Normal
+30	Description26	Text	Normal
+31	Description27	Text	Normal
+32	Easting	Number	Normal
+33	Easting totalstation	Number	Normal
+34	Field 195	Text	Normal
+35	Field 196	Text	Normal
+36	from level	Number	Normal
+37	Level	Number	Normal
+38	List of Related Baskets	Text	Normal
+39	Locus number	Number	Normal
+40	Northing	Number	Normal
+41	Northing totalstation	Number	Normal
+42	Number0	Text	Normal
+43	Number1	Text	Normal
+44	Number10	Text	Normal
+45	Number11	Text	Normal
+46	Number12	Text	Normal
+47	Number13	Text	Normal
+48	Number14	Text	Normal
+49	Number15	Text	Normal
+50	Number16	Text	Normal
+51	Number17	Text	Normal
+52	Number2	Text	Normal
+53	Number20	Text	Normal
+54	Number21	Text	Normal
+55	Number22	Text	Normal
+56	Number23	Text	Normal
+57	Number24	Text	Normal
+58	Number25	Text	Normal
+59	Number26	Text	Normal
+60	Number3	Text	Normal
+61	Number30	Text	Normal
+62	Number31	Text	Normal
+63	Number32	Text	Normal
+64	Number33	Text	Normal
+65	Number34	Text	Normal
+66	Number35	Text	Normal
+67	Number36	Text	Normal
+68	Number4	Text	Normal
+69	Number40	Text	Normal
+70	Number41	Text	Normal
+71	Number42	Text	Normal
+72	Number43	Text	Normal
+73	Number44	Text	Normal
+74	Number45	Text	Normal
+75	Number46	Text	Normal
+76	Number5	Text	Normal
+77	Number50	Text	Normal
+78	Number51	Text	Normal
+79	Number52	Text	Normal
+80	Number53	Text	Normal
+81	Number54	Text	Normal
+82	Number55	Text	Normal
+83	Number56	Text	Normal
+84	Number6	Text	Normal
+85	Number60	Text	Normal
+86	Number61	Text	Normal
+87	Number62	Text	Normal
+88	Number63	Text	Normal
+89	Number64	Text	Normal
+90	Number65	Text	Normal
+91	Number66	Text	Normal
+92	Number70	Text	Normal
+93	Number71	Text	Normal
+94	Number72	Text	Normal
+95	Number73	Text	Normal
+96	Number74	Text	Normal
+97	Number75	Text	Normal
+98	Number76	Text	Normal
+99	Period 1	Text	Normal
+100	Period 2	Text	Normal
+101	Period 3	Text	Normal
+102	Period 4	Text	Normal
+103	Period of finds10	Text	Normal
+104	Period of finds11	Text	Normal
+105	Period of finds12	Text	Normal
+106	Period of finds13	Text	Normal
+107	Period of finds14	Text	Normal
+108	Period of finds15	Text	Normal
+109	Period of finds16	Text	Normal
+110	Period of finds17	Text	Normal
+111	Period of finds18	Text	Normal
+112	Period of finds19	Text	Normal
+113	Period of finds20	Text	Normal
+114	Period of finds21	Text	Normal
+115	Period of finds22	Text	Normal
+116	Quant g.	Number	Normal
+117	Quant of finds10	Text	Normal
+118	Quant of finds11	Text	Normal
+119	Quant of finds12	Text	Normal
+120	Quant of finds13	Text	Normal
+121	Quant of finds14	Text	Normal
+122	Quant of finds15	Text	Normal
+123	Quant of finds16	Text	Normal
+124	Quant of finds17	Text	Normal
+125	Quant of finds18	Text	Normal
+126	Quant of finds19	Text	Normal
+127	Quant of finds2	Text	Normal
+128	Quant of finds20	Text	Normal
+129	Quant of finds21	Text	Normal
+130	Quant of finds22	Text	Normal
+131	Quant of finds3	Text	Normal
+132	Quant of finds4	Text	Normal
+133	Quant of finds5	Text	Normal
+134	Quant of finds6	Text	Normal
+135	Quant of finds7	Text	Normal
+136	Quant of finds8	Text	Normal
+137	Quant of finds9	Text	Normal
+138	Quant. 1	Number	Normal
+139	Quant.2	Number	Normal
+140	Quant.3	Number	Normal
+141	Quant.4	Number	Normal
+142	Related Pottery Basket	Text	Normal
+143	SEASON	Text	Normal
+144	SQUARE	Text	Normal
+145	Status	Text	Normal
+146	time of change	Text	Normal
+147	user	Text	Normal

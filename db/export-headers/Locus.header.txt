@@ -1,0 +1,62 @@
+0	Activity	Text	Normal
+1	Archit. type	Text	Normal
+2	AREA1	Text	Normal
+3	AZK	Text	Normal
+4	Closing level	Text	Normal
+5	Comment for editing	Text	Normal
+6	Complex	Text	Normal
+7	Contact numbers	Text	Normal
+8	CONTACT1	Text	Normal
+9	CONTACT2	Text	Normal
+10	CONTACT3	Text	Normal
+11	CONTACT4	Text	Normal
+12	contemporary	Text	Normal
+13	Context	Text	Normal
+14	Context report	Text	Normal
+15	Date Close	Date	Normal
+16	date of change	Text	Normal
+17	Date Open	Date	Normal
+18	Description	Text	Normal
+19	East	Text	Normal
+20	empty	Text	Normal
+21	Faunal	Text	Normal
+22	Final Locus	Text	Normal
+23	Floor Level	Text	Normal
+24	Inclusions	Text	Normal
+25	Loci above	Text	Normal
+26	Loci abutted by	Text	Normal
+27	Loci abutts	Text	Normal
+28	Loci adjoining	Text	Normal
+29	Loci below	Text	Normal
+30	Loci equals	Text	Normal
+31	Loci intersected	Text	Normal
+32	Loci intersected by	Text	Normal
+33	Loci intersects	Text	Normal
+34	LOCUS COMPLETE	Text	Normal
+35	Locus number	Number	Normal
+36	no Permit	Text	Normal
+37	North	Text	Normal
+38	Objects report	Text	Normal
+39	Opening level	Text	Normal
+40	ORIGINAL PHASE	Text	Normal
+41	Otherr	Text	Normal
+42	Period	Text	Normal
+43	Phase	Text	Normal
+44	Pottery	Text	Normal
+45	Process of excavation	Text	Normal
+46	Quality	Text	Normal
+47	Relevant for Report 1	Text	Normal
+48	Season	Number	Normal
+49	Short Description	Text	Normal
+50	SLASH	Text	Normal
+51	Soil Type	Text	Normal
+52	South	Text	Normal
+53	Square	Text	Normal
+54	Status	Text	Normal
+55	Stratum	Number	Normal
+56	test	Text	Normal
+57	time of change	Text	Normal
+58	Type	Text	Normal
+59	Unit	Text	Normal
+60	User	Text	Normal
+61	West	Text	Normal
