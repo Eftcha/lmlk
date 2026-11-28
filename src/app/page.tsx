@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { dbStatus } from "@/lib/db";
 
@@ -8,6 +9,11 @@ export default function Home() {
       <h1 className="text-2xl font-semibold">Tel Azekah Excavation Database</h1>
       <p className="mt-2 text-zinc-600 dark:text-zinc-400">
         Loci, baskets, features, objects and photos. This is the first build; the recording screens come next.
+      </p>
+      <p className="mt-4">
+        <Link href="/records" className="text-sm underline">
+          Find a record and see its images →
+        </Link>
       </p>
       <section className="mt-8 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
         <h2 className="font-medium">Server status</h2>

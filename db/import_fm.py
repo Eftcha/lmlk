@@ -541,7 +541,8 @@ for r in OBJ:
     serial = int_of(r["Serial Number"], "Objects", key_txt, "Serial Number")
     if serial is None:
         issue("Objects", key_txt, "Serial Number", r["Serial Number"], "object has no serial number")
-    k = (bno, serial)
+    # Objects without a plain serial (hoard items such as 45769/1-2-10) are told apart by their full number.
+    k = (bno, serial if serial is not None else r["Object number"])
     sig = tuple(sorted(nonempty(r).items()))
     if sig in obj_seen[k]:
         issue("Objects", key_txt, None, None, "exact duplicate record; second copy not imported")
@@ -551,7 +552,7 @@ for r in OBJ:
     if dup:
         issue("Objects", key_txt, None, json.dumps(nonempty(r), ensure_ascii=False),
               f"object number used twice; imported as duplicate #{dup}, check which is right")
-    oid = uid("object", bno, serial, dup)
+    oid = uid("object", bno, serial, dup) if serial is not None else uid("object", bno, k[1], dup)
     lvl, lvl_raw = level_of(r["Level"], "Objects", key_txt, "Level", report=False)
     desc = r["Object description"]
     for f in ("Located", "Period2"):

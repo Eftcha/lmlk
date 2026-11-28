@@ -42,6 +42,17 @@ npm run db:load            # loads db/out/import.sql
 ```
 
 To check every link after a load, run `db/verify_import.sql` in a MySQL client; every "broken links" row must be 0.
+
+### Images stored in FileMaker
+
+1. In FileMaker (on a copy of the database), add the script from `db/filemaker/`:
+   `python -I db/filemaker/make_export_script.py`, then
+   `powershell -STA -ExecutionPolicy Bypass -File db\filemaker\copy-to-clipboard.ps1`, and paste it into
+   Script Workspace. Running it saves every image to `FileMaker\FM2026\Container Export\`.
+2. `npm run db:import-images` stores the files in `MEDIA_DIR` (default `..\media-store`), makes web-size and
+   thumbnail copies (BMP/WMF are converted with Windows' own image tools first), and links them to the records.
+   Run it again after every `npm run db:load`; files already processed are skipped.
+3. Open http://localhost:3000/records to look up a record and see its images.
 Results and the review list are described in [docs/schema-design.md §6a](docs/schema-design.md).
 
 ## Deploy on Railway (first time)

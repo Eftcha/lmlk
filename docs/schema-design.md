@@ -193,6 +193,48 @@ Most "dug as locus" values (987) were only FileMaker's empty auto-entered prefix
 
 **Not imported yet:** `text_reference` (the clickable links inside text) is built by the app, not by the importer. Value lists will be added with the recording screens.
 
+## 6b. Images stored in FileMaker (imported 2026-11-28)
+The 12 GB `.fmp12` holds its images embedded (no external container storage). The DDR shows 16 image fields with data:
+
+| Table | Image fields |
+|---|---|
+| Locus | Picture, Plan, Picture 2, Picture 3 |
+| Feature | Pic1–Pic3, PIC4 |
+| Object | picture, Drawing, picture2, picture3 |
+| Type | Picture, Drawing |
+| Archaeobotany | Pictures, Picture2 |
+
+The Wall and Archaeozoology image fields are empty.
+
+**Exporting from FileMaker.** `db/filemaker/make_export_script.py` generates a FileMaker script, and `copy-to-clipboard.ps1` puts it on the clipboard so it can be pasted into Script Workspace. The script saves each image as `Container Export/<Table>/<record key>__r<record id>__<field>__<original name>`. The export produced 26,235 files (11.2 GB):
+- 21,861 JPEG
+- 2,115 BMP
+- 1,273 WMF (mostly locus plans and object drawings)
+- 890 PNG
+- 94 TIFF
+
+**Importing.** `npm run db:import-images` (`scripts/import-images.mjs`):
+- **Matching:** links each file to its record, using the FileMaker record id to tell duplicate numbers apart.
+- **Conversion:** converts BMP and WMF to PNG with Windows' own System.Drawing (all 3,388 converted).
+- **Storage:** keeps the original untouched and makes a 1600 px web copy and a 400 px thumbnail, all under `MEDIA_DIR` (`../media-store`).
+- **Duplicates:** identical files are stored once.
+- **Photo slots:** when a file name matches a CONTACT photo slot on the same record, the file fills the slot.
+
+**Result.** 16,370 distinct images: 10,261 photos, 3,150 plans and 2,959 drawings, 7.5 GB of originals. Of these, 2,931 filled an existing CONTACT slot. About 9,860 exported files were byte-identical copies of an image already stored, for example the same aerial photo pasted into 40 loci.
+
+Records with images: 5,299 loci, 1,413 features, 5,225 objects, 62 pottery types and all 18 archaeobotany samples. 2,249 CONTACT names still have no file; they wait for the original photo archive (§2a).
+
+Only 2 files were not imported: a 4-byte empty object image (85578/80, picture3) and a damaged JPEG on AZK/24/S1/L253 ("Photo 15-08-2024 9.41.58.jpg"). Both are in `review/image-import-issues.csv`.
+
+**Matching notes.**
+- Object keys in FileMaker sometimes carry spaces, `.0` or leading zeros.
+- The hoard in basket 45769 uses serials such as `1-17`, which the CSV export stored as `117`.
+- The data importer now tells serial-less objects apart by their full object number, so they are no longer counted as duplicates of each other (46 real duplicate objects remain).
+
+**After `npm run db:load`, run `npm run db:import-images` again.** The load clears the media tables, and re-linking takes about a minute because the files are already processed.
+
+The check page `/records` looks up a locus, feature, object or type code and shows its images. It is a stand-in until the real record screens exist.
+
 ## 7. Questions: all answered (2026-11-28)
 1. ~~**Quant g.**~~ You didn't recognize the field name. On the basket screens (Desktop and iPad) its label is **"General quantity"**, next to Period 1–3 and Quantity 1–4. It's filled in 5,988 baskets, 99% of them pottery baskets. Where the per-period quantities are also filled, it equals their sum in 91% of cases. **Meaning: the total number of sherds read from the basket.** It becomes `basket.general_quantity`, and Quantity *n* stays paired with Period *n* in `basket_period_reading`.
 2. ~~**CONTACT1–4**~~ These are photo file names, typed so the photo can be found later. **Better idea:** attach the photo itself (see §2a). The camera file name is recorded automatically, so typing is no longer needed.

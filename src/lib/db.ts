@@ -30,7 +30,7 @@ const COUNTED = {
   Features: "feature",
   Baskets: "basket",
   Objects: "find_object",
-  "Photo slots": "media",
+  "Photos and slots": "media",
   "Import issues": "legacy_import_issue",
 } as const;
 
