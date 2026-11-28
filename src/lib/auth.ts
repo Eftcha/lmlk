@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { can, type Action, type Entity, type Role } from "@/lib/permissions";
@@ -31,6 +32,9 @@ export async function createSession(userId: string) {
 export const currentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
+  // Only for a real request, never while Next.js prerenders or prefetches: the database driver reads the
+  // clock, and the session row may be updated below. Every page passes here before touching data.
+  await connection();
   const id = sha256(token);
   const [[row]] = await db().query<RowDataPacket[]>(
     `SELECT u.id, u.email, u.display_name name, u.role, u.home_area, s.last_seen_at
