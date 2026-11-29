@@ -4,7 +4,7 @@ import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections }
 import { RecordPager } from "@/components/record-pager";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
-import { getObject, joinsOf, objectListNeighbors, objectNeighbors, photosFor } from "@/lib/data";
+import { getObject, joinsOf, listNeighbors, objectNeighbors, photosFor } from "@/lib/data";
 import { fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
@@ -32,7 +32,7 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
   // Previous / next: along the objects list it was opened from, otherwise along the objects of its basket.
   const list = readList("objects", sp);
   const [joins, photos, nb] = await Promise.all([joinsOf(id), photosFor("object", id),
-    list ? objectListNeighbors(list.params, id) : o.basket_id ? objectNeighbors(String(o.basket_id), id) : null]);
+    list ? listNeighbors("objects", list.params, id) : o.basket_id ? objectNeighbors(String(o.basket_id), id) : null]);
   const nbLink = (r: Record<string, unknown> | null) => {
     if (!r?.object_no) return null;
     const url = href.object(String(r.object_no), Number(r.dup_no));

@@ -101,10 +101,15 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   and editable beside it: drag it by its title bar, resize it from the corner (the place is remembered on that device),
   ⤢ for full screen. Phones and tablets get the full-screen viewer. Arrows or swipe to move, click to zoom and drag to
   pan, download the original, Esc closes.
-- Previous / next (‹ 3 / 12 › in the record's header, or the ← → keys). A record opened from the loci, baskets or
-  objects list steps through that list with its filters and sort (`?list=…`, src/lib/list-context.ts). Otherwise:
-  a locus steps through the loci of its season and area, a basket through the baskets of its locus (order of the
-  locus's Baskets tab), an object through the objects of its basket. The open tab is kept, and the list name links
+- Previous / next (‹ 3 / 12 › in the record's header, or the ← → keys). A record opened from the loci, features,
+  baskets or objects list steps through that list with its filters, column filters and sort (`?list=…`,
+  src/lib/list-context.ts). Otherwise: a locus or feature steps through its season and area, a basket through the
+  baskets of its locus (order of the locus's Baskets tab), an object through the objects of its basket.
+- Column headers (every table): click for A → Z / Z → A and a filter that fits the column: tick values (with counts,
+  as in Excel), "contains" for codes and long text, or from–to for levels, counts and dates. On the list pages the
+  filter is in the address (`f.period=LB|LB III`, `f.level=330..340`, `f.opened=2014-08-01..`, see src/lib/col-filters.ts),
+  shown as a chip, kept when paging and searching; the lists are described once in `LISTS` in src/lib/data.ts.
+  Tables inside a record filter in the browser ("Showing 4 of 6 · Clear filter"). The open tab is kept, and the list name links
   back to the list at the right page. Arrows typed in a field or in the image window are not used for this.
 - References (in text, stratigraphy, summaries) open the record's card in a side panel; links in a card stack with Back.
   Ctrl/⌘-click opens the full page instead.

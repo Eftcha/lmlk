@@ -1,11 +1,17 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
+import { EMPTY_VALUE, type FilterKind } from "@/lib/col-filters";
 import { db } from "@/lib/db";
 import type { PhotoItem } from "@/components/app-ui";
 
 type Row = RowDataPacket & Record<string, unknown>;
 export type SortDir = "asc" | "desc";
-export type ListParams = { q?: string; season?: string; area?: string; page?: string; sort?: string; dir?: string; extra?: Record<string, string | undefined> };
+export type ListParams = {
+  q?: string; season?: string; area?: string; page?: string; sort?: string; dir?: string;
+  extra?: Record<string, string | undefined>;
+  /** Column filters from the header menus: column key -> raw value (see FilterKind). */
+  cols?: Record<string, string>;
+};
 export type ListResult = { rows: Row[]; total: number; page: number; pages: number };
 export const PAGE_SIZE = 50;
 
@@ -63,94 +69,186 @@ export async function seasonsAndAreas() {
 }
 
 // ------------------------------------------------------------------ lists
-const LOCI_SELECT = `l.id, l.code, l.season_code, l.area_code, l.locus_no, l.square, l.locus_type, l.phase, l.period, l.date_open, l.status,
-     LEFT(l.description, 140) description, (SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id) baskets,
-     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='locus' AND ml.entity_id = l.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`;
-const lociWhere = (p: ListParams): [string, unknown[]][] => [
-  filt("l.season_code", p.season), filt("l.area_code", p.area), flag(p.extra?.nophase, "l.phase IS NULL OR l.phase = ''"),
-  search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)];
-const lociOrder = (p: ListParams) =>
-  orderBy({ locus: LOCUS_CODE, square: [["l.square", "t"]], type: [["l.locus_type", "t"]], phase: [["l.phase", "t"]], period: [["l.period", "t"]],
-    opened: [["l.date_open", "n"]], status: [["l.status", "t"]], baskets: [["(SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id)", "r"]] }, p,
-    "l.season_code DESC, l.area_code, l.locus_no");
+//
+// Every list page (/loci, /features, /baskets, /objects, /types, /botany) is described once here: its tables,
+// its fixed filters (search box, season, area, …), its sortable columns and its filterable columns. The list
+// itself, previous / next on record pages and the column-header filter menus all use the same description,
+// so they always agree on which records are "in the list" and in which order.
 
-export function listLoci(p: ListParams) {
-  return paged(LOCI_SELECT, "locus l", lociWhere(p), lociOrder(p), p);
+export type ListName = "loci" | "features" | "baskets" | "objects" | "types" | "botany";
+
+/**
+ * Column filters from the address, one parameter per column (f.<column>=…):
+ *   list   values separated by "|", "(empty)" for blank   f.period=LB|IA I
+ *   text   contains                                       f.locus=L41
+ *   range  numbers, either side optional                  f.level=330..340.5
+ *   date   dates, either side optional                    f.opened=2014-08-01..2014-08-31
+ */
+type ColSpec = { expr: string; kind: FilterKind };
+
+type ListDef = {
+  select: string;
+  from: string;
+  where: (p: ListParams) => [string, unknown[]][];
+  sort: SortSpec;
+  fallback: string;
+  cols: Record<string, ColSpec>;
+  /** For previous / next: the record id and the columns its link needs. */
+  id: string;
+  linkCols: string;
+};
+
+const thumbOf = (entity: string, alias: string) =>
+  `(SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='${entity}' AND ml.entity_id = ${alias}.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`;
+const BASKETS_OF = "(SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id)";
+const OBJECTS_OF_TYPE = "(SELECT COUNT(*) FROM find_object o WHERE o.pottery_type_id = t.id)";
+const READINGS = "(SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id)";
+
+const LISTS: Record<ListName, ListDef> = {
+  loci: {
+    select: `l.id, l.code, l.season_code, l.area_code, l.locus_no, l.square, l.locus_type, l.phase, l.period, l.date_open, l.status,
+     LEFT(l.description, 140) description, ${BASKETS_OF} baskets, ${thumbOf("locus", "l")}`,
+    from: "locus l",
+    where: (p) => [filt("l.season_code", p.season), filt("l.area_code", p.area), flag(p.extra?.nophase, "l.phase IS NULL OR l.phase = ''"),
+      search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)],
+    sort: { locus: LOCUS_CODE, square: [["l.square", "t"]], type: [["l.locus_type", "t"]], phase: [["l.phase", "t"]], period: [["l.period", "t"]],
+      opened: [["l.date_open", "n"]], status: [["l.status", "t"]], baskets: [[BASKETS_OF, "r"]] },
+    fallback: "l.season_code DESC, l.area_code, l.locus_no",
+    cols: { locus: { expr: "l.code", kind: "text" }, square: { expr: "l.square", kind: "list" }, type: { expr: "l.locus_type", kind: "list" },
+      phase: { expr: "l.phase", kind: "list" }, period: { expr: "l.period", kind: "list" }, opened: { expr: "l.date_open", kind: "date" },
+      baskets: { expr: BASKETS_OF, kind: "range" }, status: { expr: "l.status", kind: "list" }, description: { expr: "l.description", kind: "text" } },
+    id: "l.id",
+    linkCols: "l.season_code, l.area_code, l.locus_no, l.code",
+  },
+  features: {
+    select: `f.id, f.code, f.season_code, f.area_code, f.feature_no, f.dup_no, f.square, f.feature_type, f.phase, f.period,
+     LEFT(f.description, 140) description, d.code dug_as, ${thumbOf("feature", "f")}`,
+    from: "feature f LEFT JOIN locus d ON d.id = f.dug_as_locus_id",
+    where: (p) => [filt("f.season_code", p.season), filt("f.area_code", p.area), filt("f.feature_type", p.extra?.type),
+      search(["f.code", "f.description", "f.feature_type", "f.phase", "f.period", "f.square"], p.q)],
+    sort: { feature: [["f.season_code", "n"], ["f.area_code", "t"], ["f.feature_no", "n"], ["f.dup_no", "n"]], type: [["f.feature_type", "t"]],
+      square: [["f.square", "t"]], phase: [["f.phase", "t"]], period: [["f.period", "t"]], dug_as: [["d.code", "t"]] },
+    fallback: "f.season_code DESC, f.area_code, f.feature_no, f.dup_no",
+    cols: { feature: { expr: "f.code", kind: "text" }, type: { expr: "f.feature_type", kind: "list" }, square: { expr: "f.square", kind: "list" },
+      phase: { expr: "f.phase", kind: "list" }, period: { expr: "f.period", kind: "list" }, dug_as: { expr: "d.code", kind: "text" },
+      description: { expr: "f.description", kind: "text" } },
+    id: "f.id",
+    linkCols: "f.season_code, f.area_code, f.feature_no, f.dup_no, f.code",
+  },
+  baskets: {
+    select: `b.id, b.basket_no, b.dup_no, b.basket_date, b.content, b.status, b.square, b.from_level, b.to_level, b.season_code, b.area_code,
+     l.code locus, LEFT(b.comment, 120) comment, p.basket_no parent, ${READINGS} readings`,
+    from: "basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id",
+    where: (p) => [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("b.content", p.extra?.content), filt("b.status", p.extra?.status),
+      flag(p.extra?.nolocus, "b.locus_id IS NULL"),
+      flag(p.extra?.dups, "b.basket_no IN (SELECT basket_no FROM (SELECT basket_no FROM basket WHERE dup_no > 0) d)"),
+      search(["b.basket_no", "l.code", "b.comment", "b.content", "b.square"], p.q)],
+    sort: { basket: [["b.basket_no + 0", "n"], ["b.basket_no", "t"]], locus: LOCUS_CODE, date: [["b.basket_date", "n"]], content: [["b.content", "t"]],
+      status: [["b.status", "t"]], from: [["b.from_level", "n"]], level: [["b.to_level", "n"]], parent: [["p.basket_no + 0", "n"]] },
+    fallback: "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no",
+    cols: { basket: { expr: "b.basket_no", kind: "text" }, locus: { expr: "l.code", kind: "text" }, date: { expr: "b.basket_date", kind: "date" },
+      content: { expr: "b.content", kind: "list" }, status: { expr: "b.status", kind: "list" }, from: { expr: "b.from_level", kind: "range" },
+      level: { expr: "b.to_level", kind: "range" }, readings: { expr: READINGS, kind: "text" }, parent: { expr: "p.basket_no", kind: "text" },
+      comment: { expr: "b.comment", kind: "text" } },
+    id: "b.id",
+    linkCols: "b.basket_no, b.dup_no",
+  },
+  objects: {
+    select: `o.id, o.object_no, o.dup_no, o.object_name, o.material, o.period, l.code locus, b.season_code, b.area_code,
+     LEFT(o.description, 120) description, t.type_code, ${thumbOf("object", "o")}`,
+    from: "find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN pottery_type t ON t.id = o.pottery_type_id",
+    where: (p) => [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("o.object_name", p.extra?.name),
+      search(["o.object_no", "o.object_name", "o.material", "o.description", "o.period", "l.code", "o.storage_location"], p.q)],
+    sort: { object: [["SUBSTRING_INDEX(o.object_no, '/', 1) + 0", "n"], ["o.serial_no", "n"], ["o.object_no", "t"]], name: [["o.object_name", "t"]],
+      material: [["o.material", "t"]], type: [["t.type_code", "t"]], period: [["o.period", "t"]], locus: LOCUS_CODE },
+    fallback: "b.season_code DESC, o.object_no, o.dup_no",
+    cols: { object: { expr: "o.object_no", kind: "text" }, name: { expr: "o.object_name", kind: "list" }, material: { expr: "o.material", kind: "list" },
+      type: { expr: "t.type_code", kind: "list" }, period: { expr: "o.period", kind: "list" }, locus: { expr: "l.code", kind: "text" },
+      description: { expr: "o.description", kind: "text" } },
+    id: "o.id",
+    linkCols: "o.object_no, o.dup_no",
+  },
+  types: {
+    select: `t.id, t.type_code, t.vessel_class, t.period, LEFT(t.description, 140) description, ${OBJECTS_OF_TYPE} objects, ${thumbOf("pottery_type", "t")}`,
+    from: "pottery_type t",
+    where: (p) => [search(["t.type_code", "t.vessel_class", "t.period", "t.description"], p.q)],
+    sort: { type: [["t.type_code", "t"]], class: [["t.vessel_class", "t"]], period: [["t.period", "t"]], objects: [[OBJECTS_OF_TYPE, "r"]] },
+    fallback: "t.type_code",
+    cols: { type: { expr: "t.type_code", kind: "text" }, class: { expr: "t.vessel_class", kind: "list" }, period: { expr: "t.period", kind: "list" },
+      objects: { expr: OBJECTS_OF_TYPE, kind: "range" }, description: { expr: "t.description", kind: "text" } },
+    id: "t.id",
+    linkCols: "t.type_code",
+  },
+  botany: {
+    select: "a.id, b.basket_no, l.code locus, l.phase, l.period, a.sample_type, a.c14_relevant, a.c14_results, b.season_code, b.area_code",
+    from: "archaeobotany_sample a JOIN basket b ON b.id = a.basket_id LEFT JOIN locus l ON l.id = b.locus_id",
+    where: (p) => [filt("b.season_code", p.season), filt("b.area_code", p.area), search(["b.basket_no", "l.code", "a.sample_type", "a.species"], p.q)],
+    sort: { sample: [["b.basket_no + 0", "n"]], locus: LOCUS_CODE, type: [["a.sample_type", "t"]], phase: [["l.phase", "t"]],
+      period: [["l.period", "t"]], c14: [["a.c14_relevant", "n"]] },
+    fallback: "b.basket_no",
+    cols: { sample: { expr: "b.basket_no", kind: "text" }, locus: { expr: "l.code", kind: "text" }, type: { expr: "a.sample_type", kind: "list" },
+      phase: { expr: "l.phase", kind: "list" }, period: { expr: "l.period", kind: "list" },
+      c14: { expr: "CASE WHEN a.c14_relevant THEN 'Yes' ELSE 'No' END", kind: "list" }, results: { expr: "a.c14_results", kind: "text" } },
+    id: "a.id",
+    linkCols: "a.id",
+  },
+};
+
+/** Which columns of a list can be filtered, and how (for the header menus). */
+export const filterKinds = (name: ListName): Record<string, FilterKind> =>
+  Object.fromEntries(Object.entries(LISTS[name].cols).map(([k, c]) => [k, c.kind]));
+
+/** SQL conditions for the column filters (f.<column>=…); unknown columns and malformed values are ignored. */
+function colWhere(cols: Record<string, ColSpec>, f: Record<string, string> | undefined, skip?: string): [string, unknown[]][] {
+  const out: [string, unknown[]][] = [];
+  for (const [key, raw] of Object.entries(f ?? {})) {
+    const spec = cols[key];
+    if (!spec || key === skip || !raw) continue;
+    const e = spec.expr;
+    if (spec.kind === "list") {
+      const vals = raw.split("|");
+      const real = vals.filter((v) => v !== EMPTY_VALUE);
+      const parts = [real.length ? `${e} IN (${real.map(() => "?").join(", ")})` : "", vals.includes(EMPTY_VALUE) ? `${e} IS NULL OR ${e} = ''` : ""].filter(Boolean);
+      if (parts.length) out.push([parts.join(" OR "), real]);
+    } else if (spec.kind === "text") {
+      out.push([`${e} LIKE ?`, [like(raw)]]);
+    } else {
+      const [min, max] = raw.split("..");
+      const ok = (v: string | undefined) => !!v && (spec.kind === "date" ? /^\d{4}-\d{2}-\d{2}$/.test(v) : Number.isFinite(Number(v)));
+      if (ok(min)) out.push([`${e} >= ?`, [spec.kind === "date" ? min : Number(min)]]);
+      if (ok(max)) out.push([`${e} <= ?`, [spec.kind === "date" ? max : Number(max)]]);
+    }
+  }
+  return out;
 }
 
-export function listFeatures(p: ListParams) {
-  return paged(
-    `f.id, f.code, f.season_code, f.area_code, f.feature_no, f.dup_no, f.square, f.feature_type, f.phase, f.period,
-     LEFT(f.description, 140) description, d.code dug_as,
-     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='feature' AND ml.entity_id = f.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
-    "feature f LEFT JOIN locus d ON d.id = f.dug_as_locus_id",
-    [filt("f.season_code", p.season), filt("f.area_code", p.area), filt("f.feature_type", p.extra?.type),
-     search(["f.code", "f.description", "f.feature_type", "f.phase", "f.period", "f.square"], p.q)],
-    orderBy({ feature: [["f.season_code", "n"], ["f.area_code", "t"], ["f.feature_no", "n"], ["f.dup_no", "n"]], type: [["f.feature_type", "t"]],
-      square: [["f.square", "t"]], phase: [["f.phase", "t"]], period: [["f.period", "t"]], dug_as: [["d.code", "t"]] }, p,
-      "f.season_code DESC, f.area_code, f.feature_no, f.dup_no"),
-    p,
-  );
+const whereOf = (name: ListName, p: ListParams, skipCol?: string) => [...LISTS[name].where(p), ...colWhere(LISTS[name].cols, p.cols, skipCol)];
+const orderOf = (name: ListName, p: ListParams) => orderBy(LISTS[name].sort, p, LISTS[name].fallback);
+
+export function listRecords(name: ListName, p: ListParams) {
+  const d = LISTS[name];
+  return paged(d.select, d.from, whereOf(name, p), orderOf(name, p), p);
 }
+export const listLoci = (p: ListParams) => listRecords("loci", p);
+export const listFeatures = (p: ListParams) => listRecords("features", p);
+export const listBaskets = (p: ListParams) => listRecords("baskets", p);
+export const listObjects = (p: ListParams) => listRecords("objects", p);
+export const listTypes = (p: ListParams) => listRecords("types", p);
+export const listBotany = (p: ListParams) => listRecords("botany", p);
 
-const BASKETS_FROM = "basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id";
-const basketsWhere = (p: ListParams): [string, unknown[]][] => [
-  filt("b.season_code", p.season), filt("b.area_code", p.area), filt("b.content", p.extra?.content), filt("b.status", p.extra?.status),
-  flag(p.extra?.nolocus, "b.locus_id IS NULL"),
-  flag(p.extra?.dups, "b.basket_no IN (SELECT basket_no FROM (SELECT basket_no FROM basket WHERE dup_no > 0) d)"),
-  search(["b.basket_no", "l.code", "b.comment", "b.content", "b.square"], p.q)];
-const basketsOrder = (p: ListParams) =>
-  orderBy({ basket: [["b.basket_no + 0", "n"], ["b.basket_no", "t"]], locus: LOCUS_CODE, date: [["b.basket_date", "n"]], content: [["b.content", "t"]],
-    status: [["b.status", "t"]], from: [["b.from_level", "n"]], level: [["b.to_level", "n"]], parent: [["p.basket_no + 0", "n"]] }, p,
-    "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no");
-
-export function listBaskets(p: ListParams) {
-  return paged(
-    `b.id, b.basket_no, b.dup_no, b.basket_date, b.content, b.status, b.square, b.from_level, b.to_level, b.season_code, b.area_code,
-     l.code locus, LEFT(b.comment, 120) comment, p.basket_no parent,
-     (SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id) readings`,
-    BASKETS_FROM, basketsWhere(p), basketsOrder(p), p);
-}
-
-const OBJECTS_FROM = "find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN pottery_type t ON t.id = o.pottery_type_id";
-const objectsWhere = (p: ListParams): [string, unknown[]][] => [
-  filt("b.season_code", p.season), filt("b.area_code", p.area), filt("o.object_name", p.extra?.name),
-  search(["o.object_no", "o.object_name", "o.material", "o.description", "o.period", "l.code", "o.storage_location"], p.q)];
-const objectsOrder = (p: ListParams) =>
-  orderBy({ object: [["SUBSTRING_INDEX(o.object_no, '/', 1) + 0", "n"], ["o.serial_no", "n"], ["o.object_no", "t"]], name: [["o.object_name", "t"]],
-    material: [["o.material", "t"]], type: [["t.type_code", "t"]], period: [["o.period", "t"]], locus: LOCUS_CODE }, p,
-    "b.season_code DESC, o.object_no, o.dup_no");
-
-export function listObjects(p: ListParams) {
-  return paged(
-    `o.id, o.object_no, o.dup_no, o.object_name, o.material, o.period, l.code locus, b.season_code, b.area_code,
-     LEFT(o.description, 120) description, t.type_code,
-     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
-    OBJECTS_FROM, objectsWhere(p), objectsOrder(p), p);
-}
-
-export function listTypes(p: ListParams) {
-  return paged(
-    `t.id, t.type_code, t.vessel_class, t.period, LEFT(t.description, 140) description,
-     (SELECT COUNT(*) FROM find_object o WHERE o.pottery_type_id = t.id) objects,
-     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='pottery_type' AND ml.entity_id = t.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
-    "pottery_type t",
-    [search(["t.type_code", "t.vessel_class", "t.period", "t.description"], p.q)],
-    orderBy({ type: [["t.type_code", "t"]], class: [["t.vessel_class", "t"]], period: [["t.period", "t"]],
-      objects: [["(SELECT COUNT(*) FROM find_object o WHERE o.pottery_type_id = t.id)", "r"]] }, p, "t.type_code"),
-    p,
-  );
-}
-
-export function listBotany(p: ListParams) {
-  return paged(
-    `a.id, b.basket_no, l.code locus, l.phase, l.period, a.sample_type, a.c14_relevant, a.c14_results, b.season_code, b.area_code`,
-    "archaeobotany_sample a JOIN basket b ON b.id = a.basket_id LEFT JOIN locus l ON l.id = b.locus_id",
-    [filt("b.season_code", p.season), filt("b.area_code", p.area), search(["b.basket_no", "l.code", "a.sample_type", "a.species"], p.q)],
-    orderBy({ sample: [["b.basket_no + 0", "n"]], locus: LOCUS_CODE, type: [["a.sample_type", "t"]], phase: [["l.phase", "t"]],
-      period: [["l.period", "t"]], c14: [["a.c14_relevant", "n"]] }, p, "b.basket_no"),
-    p,
-  );
+/**
+ * The values of one column across the list as it is now filtered, ignoring that column's own filter
+ * (as in Excel), with how often each occurs: the checklist in the column's header menu.
+ */
+export async function columnValues(name: ListName, col: string, p: ListParams): Promise<{ v: string | null; n: number }[] | null> {
+  const d = LISTS[name], spec = d.cols[col];
+  if (!spec || spec.kind !== "list") return null;
+  const w = whereOf(name, p, col).filter(([s]) => s);
+  const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
+  const r = await rows(
+    `SELECT NULLIF(${spec.expr}, '') v, COUNT(*) n FROM ${d.from} ${clause} GROUP BY NULLIF(${spec.expr}, '') ORDER BY v IS NULL, v LIMIT 500`,
+    w.flatMap(([, a]) => a));
+  return r.map((x) => ({ v: x.v === null ? null : String(x.v), n: Number(x.n) }));
 }
 
 // ------------------------------------------------------------------ single records
@@ -306,21 +404,15 @@ async function neighbors(from: string, where: [string, unknown[]][], order: stri
   };
 }
 
-/** A locus among the loci of a list (filters and sort as on /loci). */
-export const lociNeighbors = (p: ListParams, locusId: string) =>
-  neighbors("locus l", lociWhere(p), lociOrder(p), "l.id", "l.season_code, l.area_code, l.locus_no, l.code", locusId);
+/** A record among the records of a list page (its filters, column filters and sort). */
+export function listNeighbors(name: ListName, p: ListParams, id: string) {
+  const d = LISTS[name];
+  return neighbors(d.from, whereOf(name, p), orderOf(name, p), d.id, d.linkCols, id);
+}
 
 /** A basket among the baskets of its locus, in the order of the locus card's Baskets tab. */
 export const basketNeighbors = (locusId: string, basketId: string) =>
   neighbors("basket b", [["b.locus_id = ?", [locusId]]], BASKETS_OF_LOCUS_ORDER, "b.id", "b.basket_no, b.dup_no", basketId);
-
-/** A basket among the baskets of a list (filters and sort as on /baskets). */
-export const basketListNeighbors = (p: ListParams, basketId: string) =>
-  neighbors(BASKETS_FROM, basketsWhere(p), basketsOrder(p), "b.id", "b.basket_no, b.dup_no", basketId);
-
-/** An object among the objects of a list (filters and sort as on /objects). */
-export const objectListNeighbors = (p: ListParams, objectId: string) =>
-  neighbors(OBJECTS_FROM, objectsWhere(p), objectsOrder(p), "o.id", "o.object_no, o.dup_no", objectId);
 
 /** An object among the objects of its basket, in the order of the basket's Objects tab. */
 export const objectNeighbors = (basketId: string, objectId: string) =>

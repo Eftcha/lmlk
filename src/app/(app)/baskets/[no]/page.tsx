@@ -5,7 +5,7 @@ import { DupNotice, EditButton, History, ImagesPanel, NewButton, NotFound, Recor
 import { RecordPager } from "@/components/record-pager";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
-import { basketListNeighbors, basketNeighbors, botanyOfBasket, getBasket, objectsOfBasket, photosFor, readingsOf, subBaskets } from "@/lib/data";
+import { basketNeighbors, botanyOfBasket, getBasket, listNeighbors, objectsOfBasket, photosFor, readingsOf, subBaskets } from "@/lib/data";
 import { fmtDate, fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
@@ -32,7 +32,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
   // Previous / next: along the baskets list it was opened from, otherwise along the baskets of its locus.
   const list = readList("baskets", sp);
   const [readings, subs, objects, botany, photos, nb] = await Promise.all([readingsOf(id), subBaskets(id), objectsOfBasket(id), botanyOfBasket(id), photosFor("basket", id),
-    list ? basketListNeighbors(list.params, id) : b.locus_id ? basketNeighbors(String(b.locus_id), id) : null]);
+    list ? listNeighbors("baskets", list.params, id) : b.locus_id ? basketNeighbors(String(b.locus_id), id) : null]);
   const nbLink = (r: Record<string, unknown> | null) => {
     if (!r) return null;
     const url = href.basket(String(r.basket_no), Number(r.dup_no));

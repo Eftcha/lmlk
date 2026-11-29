@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { describeFilter, type FilterKind } from "@/lib/col-filters";
 import { cn } from "@/lib/utils";
 
 type Select = { name: string; label: string; options: string[]; value?: string };
@@ -11,13 +12,21 @@ const field =
 /** A plain GET form, so filters live in the address and can be bookmarked or shared. */
 /** Yes/no filters reached from links (e.g. "Baskets with no locus"): shown as chips, kept when filtering. */
 type Flag = { name: string; label: string; on: boolean };
+/** A filter set from a column header (f.<key>=…). */
+export type ColumnFilter = { key: string; label: string; kind: FilterKind; value: string };
 
-export function FilterBar({ path, q, placeholder, selects, sort, flags = [] }: {
-  path: string; q?: string; placeholder: string; selects: Select[]; sort?: { sort?: string; dir?: string }; flags?: Flag[];
+/** The column filters now in the address, named as in the table: for FilterBar's `columns`. */
+export function columnFilters(active: Record<string, string> | undefined, kinds: Record<string, FilterKind>, labels: Record<string, string>): ColumnFilter[] {
+  return Object.entries(active ?? {}).filter(([k, v]) => v && kinds[k]).map(([key, value]) => ({ key, value, kind: kinds[key], label: labels[key] ?? key }));
+}
+
+export function FilterBar({ path, q, placeholder, selects, sort, flags = [], columns = [] }: {
+  path: string; q?: string; placeholder: string; selects: Select[]; sort?: { sort?: string; dir?: string }; flags?: Flag[]; columns?: ColumnFilter[];
 }) {
   const onFlags = flags.filter((f) => f.on);
   const active = [...selects.filter((s) => s.value), ...onFlags.map((f) => ({ name: f.name, label: f.label, options: [], value: "1" }))];
-  const keepSort = [...Object.entries(sort ?? {}).filter(([, v]) => v), ...onFlags.map((f) => [f.name, "1"])] as [string, string][];
+  const colPairs = columns.map((c) => [`f.${c.key}`, c.value] as [string, string]);
+  const keepSort = [...Object.entries(sort ?? {}).filter(([, v]) => v), ...onFlags.map((f) => [f.name, "1"]), ...colPairs] as [string, string][];
   return (
     <div className="space-y-2">
       <form action={path} className="flex flex-wrap items-end gap-2">
@@ -40,12 +49,16 @@ export function FilterBar({ path, q, placeholder, selects, sort, flags = [] }: {
         ))}
         <button className={buttonVariants()}>Show</button>
       </form>
-      {(active.length > 0 || q) && (
+      {(active.length > 0 || q || columns.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {q && <Chip label={`“${q}”`} href={hrefWithout(path, q, selects, "q", keepSort)} />}
           {active.map((s) => (
             <Chip key={s.name} label={s.options.length ? `${s.label}: ${s.value}` : s.label}
               href={hrefWithout(path, q, selects, s.name, keepSort.filter(([k]) => k !== s.name))} />
+          ))}
+          {columns.map((c) => (
+            <Chip key={c.key} label={`${c.label}: ${describeFilter(c.kind, c.value)}`}
+              href={hrefWithout(path, q, selects, `f.${c.key}`, keepSort.filter(([k]) => k !== `f.${c.key}`))} />
           ))}
           <Link href={path} className="ml-1 text-muted-foreground hover:text-foreground hover:underline">Clear all</Link>
         </div>

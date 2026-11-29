@@ -12,10 +12,10 @@ export function sortHref(sp: SP, filterKeys: string[]) {
   return (key: string, dir: "asc" | "desc") => "?" + new URLSearchParams({ ...keep(sp, filterKeys), sort: key, dir }).toString();
 }
 
-/** The filters to keep when paging. */
+/** The filters to keep when paging or sorting: the given keys, and always the column filters (f.*). */
 export function keep(sp: SP, keys: string[]): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of keys) {
+  for (const k of [...keys, ...Object.keys(sp).filter((k) => k.startsWith("f."))]) {
     const v = str(sp, k);
     if (v) out[k] = v;
   }

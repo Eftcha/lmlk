@@ -5,7 +5,7 @@ import { EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections, 
 import { RecordPager } from "@/components/record-pager";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
-import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, lociNeighbors, objectsOfLocus, photosFor } from "@/lib/data";
+import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, listNeighbors, objectsOfLocus, photosFor } from "@/lib/data";
 import { fmtBool, fmtDate, fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { can } from "@/lib/permissions";
@@ -32,7 +32,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
   const list = readList("loci", sp);
   const lp = list ? list.params : { season: String(s), area: a };
   const [baskets, features, objects, botany, photos, nb] = await Promise.all([
-    basketsOfLocus(id), featuresDugAs(id), objectsOfLocus(id), botanyOfLocus(id), photosFor("locus", id), lociNeighbors(lp, id),
+    basketsOfLocus(id), featuresDugAs(id), objectsOfLocus(id), botanyOfLocus(id), photosFor("locus", id), listNeighbors("loci", lp, id),
   ]);
   const nbLink = (r: Record<string, unknown> | null) => {
     if (!r) return null;

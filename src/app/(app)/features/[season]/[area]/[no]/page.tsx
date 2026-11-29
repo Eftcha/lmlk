@@ -1,14 +1,16 @@
 import { Suspense } from "react";
 import { A, Badge, RefText, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections, Stratigraphy } from "@/components/record";
+import { RecordPager } from "@/components/record-pager";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
-import { elevationsOf, getFeature, photosFor } from "@/lib/data";
+import { elevationsOf, getFeature, listNeighbors, photosFor } from "@/lib/data";
 import { fmtDate, fmtNum } from "@/lib/format";
+import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
 import { can } from "@/lib/permissions";
 import { linkTexts } from "@/lib/refs";
-import { editHref, hrefForCode } from "@/lib/urls";
+import { editHref, href, hrefForCode } from "@/lib/urls";
 
 type P = PageProps<"/features/[season]/[area]/[no]">;
 
@@ -28,7 +30,15 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
   if (!f) return <NotFound what={`Feature ${s}/${a}/F${no}`} />;
   const id = String(f.id);
   const ctx = { season: s, area: a };
-  const [elevations, photos] = await Promise.all([elevationsOf(id), photosFor("feature", id)]);
+  // Previous / next: along the features list it was opened from, otherwise along the features of its season and area.
+  const list = readList("features", sp);
+  const [elevations, photos, nb] = await Promise.all([elevationsOf(id), photosFor("feature", id),
+    listNeighbors("features", list ? list.params : { season: String(s), area: a }, id)]);
+  const nbLink = (r: Record<string, unknown> | null) => {
+    if (!r) return null;
+    const url = href.feature(Number(r.season_code), String(r.area_code), Number(r.feature_no), Number(r.dup_no));
+    return { href: list ? withParam(url, "list", list.qs) : url, title: String(r.code) };
+  };
   const pointLinks = await linkTexts(elevations.map((e) => ({ key: String(e.seq), text: e.point_description as string, ctx })));
   const attached = photos.filter((ph) => ph.file_status === "attached").length;
 
@@ -37,6 +47,10 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
       entity="feature" id={id} version={Number(f.row_version)}
       crumbs={[{ label: "Features", href: "/features" }, { label: `Season ${s}`, href: `/features?season=${s}` }, { label: a, href: `/features?season=${s}&area=${encodeURIComponent(a)}` }, { label: `F${no}` }]}
       title={String(f.code)}
+      pager={nb && nb.total > 1 ? (
+        <RecordPager label={list ? "Features list" : `Features of ${s}/${a}`} pos={nb.pos} total={nb.total}
+          prev={nbLink(nb.prev)} next={nbLink(nb.next)} backHref={listHref("/features", list ? list.qs : `season=${s}&area=${encodeURIComponent(a)}`, nb.pos)} />
+      ) : null}
       badges={<>
         {f.feature_type ? <Badge tone="primary">{String(f.feature_type)}</Badge> : null}
         {f.phase ? <Badge>Phase {String(f.phase)}</Badge> : null}

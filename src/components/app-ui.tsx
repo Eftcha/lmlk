@@ -8,8 +8,9 @@ import { Skeleton as UiSkeleton } from "@/components/ui/skeleton";
 import { EditableField, EmptyFields } from "@/components/record-edit";
 import { Gallery } from "@/components/gallery";
 import { PreviewLink } from "@/components/preview";
-import { SortIcon } from "@/components/sort-icon";
+import { ServerColumnMenu } from "@/components/column-menu";
 import { ClientSortTable } from "@/components/sort-table";
+import type { FilterKind } from "@/lib/col-filters";
 import type { FieldDef } from "@/lib/entities";
 import { inputValue } from "@/lib/field-values";
 import { fmtBool, fmtDate, fmtNum, fmtStatus, STATUS_LABEL } from "@/lib/format";
@@ -163,18 +164,28 @@ export function KV({ items }: { items: [string, ReactNode][] }) {
 export type Column<T> = {
   label: string; cell: (row: T) => ReactNode; className?: string;
   sortKey?: string; sortValue?: (row: T) => string | number | null | undefined;
+  /** The column's key for header filters when it differs from sortKey (or the column cannot be sorted). */
+  filterKey?: string;
 };
 export type ServerSort = { key?: string; dir?: string; href: (key: string, dir: "asc" | "desc") => string };
+/** Header filters of a list page: which columns can be filtered and how, and the filters now in the address. */
+export type ServerFilters = { list: string; kinds: Record<string, FilterKind>; active: Record<string, string> };
+
+/** "Period" for f.period: the chips under the filter bar use the table's own column names. */
+export function columnLabels<T>(columns: Column<T>[]): Record<string, string> {
+  return Object.fromEntries(columns.filter((c) => c.filterKey ?? c.sortKey).map((c) => [c.filterKey ?? c.sortKey!, c.label]));
+}
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 /** Helpers for sortValue: numbers (levels, counts) and dates sort numerically; text naturally (L9 < L10). */
 export const sortNum = (v: unknown) => { const n = num(v); return n === null || Number.isNaN(n) ? null : n; };
 export const sortText = (v: unknown) => (v === null || v === undefined ? null : String(v));
 
-export function Table<T>({ rows, columns, rowKey, empty = "No records.", sort }: {
-  rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; empty?: string; sort?: ServerSort;
+export function Table<T>({ rows, columns, rowKey, empty = "No records.", sort, filters }: {
+  rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; empty?: string; sort?: ServerSort; filters?: ServerFilters;
 }) {
-  if (!rows.length) return <Empty>{empty}</Empty>;
+  // A list page keeps its headers when nothing matches, so a column filter can be changed from there.
+  if (!rows.length && !sort && !filters) return <Empty>{empty}</Empty>;
   if (!sort && columns.some((c) => c.sortValue)) {
     return (
       <ClientSortTable
@@ -195,13 +206,13 @@ export function Table<T>({ rows, columns, rowKey, empty = "No records.", sort }:
             {columns.map((c) => {
               const active = sort && c.sortKey && sort.key === c.sortKey;
               const dir = active ? (sort.dir === "desc" ? "desc" : "asc") : null;
+              const key = c.filterKey ?? c.sortKey;
+              const kind = key ? filters?.kinds[key] : undefined;
               return (
                 <th key={c.label} className={cn("px-3 py-2.5 font-medium first:pl-4", c.className)} aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}>
-                  {sort && c.sortKey ? (
-                    <Link href={sort.href(c.sortKey, dir === "asc" ? "desc" : "asc")} scroll={false} className="group inline-flex items-center gap-1 hover:text-foreground">
-                      {c.label}
-                      <SortIcon state={dir} />
-                    </Link>
+                  {key && ((sort && c.sortKey) || kind) ? (
+                    <ServerColumnMenu label={c.label} list={filters?.list ?? ""} col={key} sortKey={sort ? c.sortKey : undefined} sortState={dir}
+                      kind={kind} value={kind ? (filters?.active[key] ?? null) : null} />
                   ) : c.label}
                 </th>
               );
@@ -209,6 +220,9 @@ export function Table<T>({ rows, columns, rowKey, empty = "No records.", sort }:
           </tr>
         </thead>
         <tbody>
+          {!rows.length && (
+            <tr><td colSpan={columns.length} className="px-4 py-10 text-center text-sm text-muted-foreground">{empty}</td></tr>
+          )}
           {rows.map((r) => (
             <tr key={rowKey(r)} className="border-b align-top transition-colors last:border-0 hover:bg-accent/40">
               {columns.map((c) => (
