@@ -97,7 +97,14 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   and a side column with the summary and first images.
 - Editors can click any value to change it in place (Enter saves, Ctrl+Enter in long text, Esc cancels); empty fields
   appear as "+ Field" buttons. Same checks, history and overwrite protection as the full Edit form.
-- Photos open in a full-screen viewer: arrows or swipe to move, click to zoom and drag to pan, download the original.
+- Photos open, on a computer, in a floating window over the right side of the page, so the record stays readable
+  and editable beside it: drag it by its title bar, resize it from the corner (the place is remembered on that device),
+  ⤢ for full screen. Phones and tablets get the full-screen viewer. Arrows or swipe to move, click to zoom and drag to
+  pan, download the original, Esc closes.
+- Previous / next (‹ 3 / 12 › in the record's header, or the ← → keys): a basket steps through the baskets of its
+  locus (the order of the locus's Baskets tab); a locus opened from the loci list steps through that list with its
+  filters and sort (`?list=…`), otherwise through the loci of its season and area. The open tab is kept, and the
+  list name links back to the list at the right page. Arrows typed in a field or in the image window are not used for this.
 - References (in text, stratigraphy, summaries) open the record's card in a side panel; links in a card stack with Back.
   Ctrl/⌘-click opens the full page instead.
 

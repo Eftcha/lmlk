@@ -2,31 +2,55 @@ import { Suspense } from "react";
 import { Thumb } from "@/components/filter-bar";
 import { A, Badge, Empty, Section, Skeleton, sortNum, sortText, StatusBadge, Table } from "@/components/app-ui";
 import { EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections, Stratigraphy } from "@/components/record";
+import { RecordPager } from "@/components/record-pager";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
-import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, objectsOfLocus, photosFor } from "@/lib/data";
+import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, lociNeighbors, objectsOfLocus, PAGE_SIZE, photosFor, type ListParams } from "@/lib/data";
 import { fmtBool, fmtDate, fmtNum } from "@/lib/format";
+import type { SP } from "@/lib/params";
 import { can } from "@/lib/permissions";
 import { editHref, href, hrefForCode } from "@/lib/urls";
 
-export default function Page({ params }: PageProps<"/loci/[season]/[area]/[no]">) {
+type P = PageProps<"/loci/[season]/[area]/[no]">;
+
+export default function Page({ params, searchParams }: P) {
   return (
     <Suspense fallback={<Skeleton />}>
-      <Locus params={params} />
+      <Locus params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Locus({ params }: { params: PageProps<"/loci/[season]/[area]/[no]">["params"] }) {
+/** The filters kept from the loci list (?list=season%3D14…), so previous / next follow that list. */
+const LIST_KEYS = ["q", "season", "area", "nophase", "sort", "dir"];
+function listContext(sp: SP): string | null {
+  const v = sp.list;
+  if (typeof v !== "string") return null;
+  const src = new URLSearchParams(v), out = new URLSearchParams();
+  for (const k of LIST_KEYS) { const x = src.get(k); if (x) out.set(k, x); }
+  return out.toString();
+}
+
+async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams">) {
   const user = await requireUser();
-  const p = await params;
+  const [p, sp] = await Promise.all([params, searchParams]);
   const s = Number(p.season), a = decodeURIComponent(p.area), no = Number(p.no);
   const l = await getLocus(s, a, no);
   if (!l) return <NotFound what={`Locus ${s}/${a}/L${no}`} />;
   const id = String(l.id);
-  const [baskets, features, objects, botany, photos] = await Promise.all([
-    basketsOfLocus(id), featuresDugAs(id), objectsOfLocus(id), botanyOfLocus(id), photosFor("locus", id),
+  // Previous / next: along the list it was opened from, otherwise along the loci of its season and area.
+  const list = listContext(sp);
+  const lp: ListParams = list !== null
+    ? (() => { const q = new URLSearchParams(list); return { q: q.get("q") ?? undefined, season: q.get("season") ?? undefined, area: q.get("area") ?? undefined, sort: q.get("sort") ?? undefined, dir: q.get("dir") ?? undefined, extra: { nophase: q.get("nophase") ?? undefined } }; })()
+    : { season: String(s), area: a };
+  const [baskets, features, objects, botany, photos, nb] = await Promise.all([
+    basketsOfLocus(id), featuresDugAs(id), objectsOfLocus(id), botanyOfLocus(id), photosFor("locus", id), lociNeighbors(lp, id),
   ]);
+  const keepList = list !== null ? `?list=${encodeURIComponent(list)}` : "";
+  const nbLink = (r: Record<string, unknown> | null) =>
+    r ? { href: href.locus(Number(r.season_code), String(r.area_code), Number(r.locus_no)) + keepList, title: String(r.code) } : null;
+  const listQs = new URLSearchParams(list !== null ? list : `season=${s}&area=${encodeURIComponent(a)}`);
+  if (nb && nb.pos > PAGE_SIZE) listQs.set("page", String(Math.ceil(nb.pos / PAGE_SIZE)));
   const ctx = { season: s, area: a };
   const attached = photos.filter((ph) => ph.file_status === "attached").length;
 
@@ -35,6 +59,10 @@ async function Locus({ params }: { params: PageProps<"/loci/[season]/[area]/[no]
       entity="locus" id={id} version={Number(l.row_version)}
       crumbs={[{ label: "Loci", href: "/loci" }, { label: `Season ${s}`, href: `/loci?season=${s}` }, { label: a, href: `/loci?season=${s}&area=${encodeURIComponent(a)}` }, { label: `L${no}` }]}
       title={String(l.code)}
+      pager={nb && nb.total > 1 ? (
+        <RecordPager label={list !== null ? "Loci list" : `Loci of ${s}/${a}`} pos={nb.pos} total={nb.total}
+          prev={nbLink(nb.prev)} next={nbLink(nb.next)} backHref={`/loci?${listQs}`} />
+      ) : null}
       badges={<>
         {l.locus_type ? <Badge tone="primary">{String(l.locus_type)}</Badge> : null}
         {l.phase ? <Badge>Phase {String(l.phase)}</Badge> : null}

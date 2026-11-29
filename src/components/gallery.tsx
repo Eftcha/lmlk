@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type GalleryPhoto = { id: string; file_status: string; kind: string; original_name: string | null; photo_ref: string | null; width_px: number | null; height_px: number | null };
 
-/** Grid of thumbnails; clicking one opens the full-screen viewer. `max` shows only the first n (with a "+n" tile). */
+/** Grid of thumbnails; clicking one opens the image viewer. `max` shows only the first n (with a "+n" tile). */
 export function Gallery({ photos, max, moreHref }: { photos: GalleryPhoto[]; max?: number; moreHref?: string }) {
   const attached = photos.filter((p) => p.file_status === "attached");
   const [open, setOpen] = useState<number | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const shown = max ? photos.slice(0, max) : photos;
   const hidden = max ? photos.length - shown.length : 0;
   if (!photos.length) return <p className="text-sm text-muted-foreground">No images.</p>;
@@ -47,17 +48,47 @@ export function Gallery({ photos, max, moreHref }: { photos: GalleryPhoto[]; max
       {moreHref && hidden > 0 && (
         <a href={moreHref} className="mt-2 inline-block text-xs text-link hover:underline">All {photos.length} images</a>
       )}
-      {open !== null && attached.length > 0 && <Lightbox photos={attached} start={open} onClose={() => setOpen(null)} />}
+      {open !== null && attached.length > 0 && <Lightbox photos={attached} start={open} onClose={close} />}
     </>
   );
 }
 
-/** Full-screen viewer: arrows / swipe to move, click to zoom (drag to pan), Esc to close. */
+const BOX_KEY = "azk.viewer.box";
+type Box = { x: number; y: number; w: number; h: number };
+const MIN_W = 300, MIN_H = 240;
+
+/** Keep the window on screen (after the browser is resized, or with a position remembered from a bigger screen). */
+function clampBox(b: Box): Box {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = Math.min(Math.max(b.w, MIN_W), vw - 16), h = Math.min(Math.max(b.h, MIN_H), vh - 16);
+  return { w, h, x: Math.min(Math.max(b.x, 8), vw - w - 8), y: Math.min(Math.max(b.y, 8), vh - h - 8) };
+}
+function initialBox(): Box {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BOX_KEY) ?? "null") as Box | null;
+    if (saved && [saved.x, saved.y, saved.w, saved.h].every(Number.isFinite)) return clampBox(saved);
+  } catch { /* private window */ }
+  const w = Math.min(680, Math.round(window.innerWidth * 0.45)), h = Math.min(560, Math.round(window.innerHeight * 0.7));
+  return clampBox({ w, h, x: window.innerWidth - w - 24, y: 88 }); // right side: the record's text stays readable on the left
+}
+/** A floating window needs room and a mouse; phones and tablets get the full-screen viewer. */
+const canFloat = () => window.matchMedia("(min-width: 768px) and (pointer: fine)").matches;
+
+/**
+ * Image viewer. On a computer it opens as a floating window over the right side of the page: drag it by its
+ * title bar, resize it from the corner, and keep reading or editing the record beside it; the ⤢ button switches
+ * to full screen. On phones and tablets it is always full screen. Arrows or swipe move between images,
+ * clicking the image zooms (drag to pan), Esc closes.
+ */
 function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: number; onClose: () => void }) {
   const [i, setI] = useState(start);
   const [zoom, setZoom] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [floatable] = useState(canFloat);
+  const [full, setFull] = useState(() => !floatable);
+  const [box, setBox] = useState<Box>(initialBox);
+  const rootRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean; px: number; py: number } | null>(null);
   const p = photos[i];
   const go = useCallback((d: number) => {
@@ -66,17 +97,44 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
     setI((v) => (v + d + photos.length) % photos.length);
   }, [photos.length]);
 
+  // Only one viewer at a time (the side column and the Images tab each have a gallery).
+  useEffect(() => {
+    const me = Symbol("viewer");
+    const onOther = (e: Event) => { if ((e as CustomEvent).detail !== me) onClose(); };
+    window.dispatchEvent(new CustomEvent("tellbook:viewer", { detail: me }));
+    window.addEventListener("tellbook:viewer", onOther);
+    return () => window.removeEventListener("tellbook:viewer", onOther);
+  }, [onClose]);
+
+  // Esc always closes. Full screen covers the page, so the arrows are the viewer's; in the floating window
+  // they work while it has focus (onKeyDown below) and otherwise stay with the record's previous / next.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowRight") go(1);
-      if (e.key === "ArrowLeft") go(-1);
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (e.key === "Escape") {
+        if (!document.querySelector("[role='dialog'][data-state='open']")) onClose();
+        return;
+      }
+      if (!full) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
     };
     window.addEventListener("keydown", onKey);
+    if (!full) return () => window.removeEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
-  }, [go, onClose]);
+  }, [go, onClose, full]);
+
+  useEffect(() => { rootRef.current?.focus({ preventScroll: true }); }, [full]);
+
+  // Keep the floating window on screen when the browser window changes size.
+  useEffect(() => {
+    const onResize = () => setBox((b) => clampBox(b));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   // Preload the neighbours so moving is instant.
   useEffect(() => {
@@ -85,6 +143,27 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
       if (n) new Image().src = `/media/${n.id}/web`;
     }
   }, [i, photos]);
+
+  // Moving the window (title bar) and resizing it (corner); the place is remembered on this device.
+  const startMove = (e: React.PointerEvent, mode: "move" | "size") => {
+    if (full || e.button !== 0) return;
+    if (mode === "move" && (e.target as HTMLElement).closest("button, a")) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, b0 = box;
+    let last = b0;
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      last = clampBox(mode === "move" ? { ...b0, x: b0.x + dx, y: b0.y + dy } : { ...b0, w: b0.w + dx, h: b0.h + dy });
+      setBox(last);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      try { localStorage.setItem(BOX_KEY, JSON.stringify(last)); } catch { /* private window */ }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   const down = (e: React.PointerEvent) => {
     drag.current = { x: e.clientX, y: e.clientY, moved: false, px: pan.x, py: pan.y };
@@ -110,27 +189,61 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
       setZoom((z) => !z);
     }
   };
+  // Floating window with focus: arrows move between images and never reach the record's own paging.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (full || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    go(e.key === "ArrowRight" ? 1 : -1);
+  };
 
-  const btn = "flex size-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 pointer-coarse:size-12";
+  const btn = cn("flex shrink-0 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20",
+    full ? "size-10 pointer-coarse:size-12" : "size-8");
+  const icon = full ? "size-5" : "size-4";
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Image viewer" className="fixed inset-0 z-50 flex flex-col bg-black text-white animate-in fade-in-0">
-      <div className="flex items-center gap-2 p-3">
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal={full}
+      aria-label="Image viewer"
+      data-image-viewer=""
+      data-modal={full ? "true" : "false"}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      style={full ? undefined : { left: box.x, top: box.y, width: box.w, height: box.h }}
+      className={cn(
+        "fixed flex flex-col text-white outline-none animate-in fade-in-0",
+        full ? "inset-0 z-50 bg-black" : "z-40 overflow-hidden rounded-xl bg-neutral-950 shadow-2xl ring-1 ring-black/40",
+      )}
+    >
+      <div
+        onPointerDown={(e) => startMove(e, "move")}
+        className={cn("flex items-center gap-2", full ? "p-3" : "cursor-move select-none border-b border-white/10 px-2.5 py-1.5")}
+        title={full ? undefined : "Drag to move"}
+      >
         <span className="min-w-0 flex-1 truncate text-sm">
           <span className="text-white/60 tabular-nums">{i + 1} / {photos.length}</span>
           <span className="ml-3">{p.original_name}</span>
           {p.kind !== "photo" && <span className="ml-2 rounded bg-white/15 px-1.5 py-0.5 text-xs capitalize">{p.kind}</span>}
         </span>
-        <button className={btn} onClick={() => { setPan({ x: 0, y: 0 }); setOrigin("50% 50%"); setZoom((z) => !z); }} aria-label={zoom ? "Zoom out" : "Zoom in"}>
-          {zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}
+        <button className={btn} onClick={() => { setPan({ x: 0, y: 0 }); setOrigin("50% 50%"); setZoom((z) => !z); }} aria-label={zoom ? "Zoom out" : "Zoom in"} title={zoom ? "Zoom out" : "Zoom in"}>
+          {zoom ? <ZoomOut className={icon} /> : <ZoomIn className={icon} />}
         </button>
         <a className={btn} href={`/media/${p.id}/orig`} target="_blank" rel="noreferrer" aria-label="Open the original file" title="Original file">
-          <Download className="size-5" />
+          <Download className={icon} />
         </a>
-        <button className={btn} onClick={onClose} aria-label="Close"><X className="size-5" /></button>
+        {floatable && (
+          <button className={btn} onClick={() => setFull((f) => !f)} aria-label={full ? "Window next to the record" : "Full screen"} title={full ? "Window next to the record" : "Full screen"}>
+            {full ? <Minimize2 className={icon} /> : <Maximize2 className={icon} />}
+          </button>
+        )}
+        <button className={btn} onClick={onClose} aria-label="Close" title="Close (Esc)"><X className={icon} /></button>
       </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2 pb-4">
+      <div className={cn("relative flex min-h-0 flex-1 items-center justify-center overflow-hidden", full ? "px-2 pb-4" : "p-1")}>
         {photos.length > 1 && (
-          <button className={cn(btn, "absolute left-3 z-10")} onClick={() => go(-1)} aria-label="Previous image"><ChevronLeft className="size-6" /></button>
+          <button className={cn(btn, "absolute left-2 z-10")} onClick={() => go(-1)} aria-label="Previous image" title="Previous image (←)">
+            <ChevronLeft className={full ? "size-6" : "size-5"} />
+          </button>
         )}
         {/* eslint-disable-next-line @next/next/no-img-element -- served by our own /media route */}
         <img
@@ -145,9 +258,16 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
           className={cn("max-h-full max-w-full touch-none select-none object-contain transition-transform duration-200 animate-in fade-in-0", zoom ? "cursor-grab" : "cursor-zoom-in")}
         />
         {photos.length > 1 && (
-          <button className={cn(btn, "absolute right-3 z-10")} onClick={() => go(1)} aria-label="Next image"><ChevronRight className="size-6" /></button>
+          <button className={cn(btn, "absolute right-2 z-10")} onClick={() => go(1)} aria-label="Next image" title="Next image (→)">
+            <ChevronRight className={full ? "size-6" : "size-5"} />
+          </button>
         )}
       </div>
+      {!full && (
+        <div onPointerDown={(e) => startMove(e, "size")} className="absolute bottom-0 right-0 size-5 cursor-nwse-resize" title="Drag to resize" aria-hidden>
+          <svg viewBox="0 0 20 20" className="size-5 text-white/40"><path d="M18 8v10H8M18 13v5h-5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+        </div>
+      )}
     </div>,
     document.body,
   );

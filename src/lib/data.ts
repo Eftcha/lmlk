@@ -63,19 +63,19 @@ export async function seasonsAndAreas() {
 }
 
 // ------------------------------------------------------------------ lists
-export function listLoci(p: ListParams) {
-  return paged(
-    `l.id, l.code, l.season_code, l.area_code, l.locus_no, l.square, l.locus_type, l.phase, l.period, l.date_open, l.status,
+const LOCI_SELECT = `l.id, l.code, l.season_code, l.area_code, l.locus_no, l.square, l.locus_type, l.phase, l.period, l.date_open, l.status,
      LEFT(l.description, 140) description, (SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id) baskets,
-     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='locus' AND ml.entity_id = l.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
-    "locus l",
-    [filt("l.season_code", p.season), filt("l.area_code", p.area), flag(p.extra?.nophase, "l.phase IS NULL OR l.phase = ''"),
-     search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)],
-    orderBy({ locus: LOCUS_CODE, square: [["l.square", "t"]], type: [["l.locus_type", "t"]], phase: [["l.phase", "t"]], period: [["l.period", "t"]],
-      opened: [["l.date_open", "n"]], status: [["l.status", "t"]], baskets: [["(SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id)", "r"]] }, p,
-      "l.season_code DESC, l.area_code, l.locus_no"),
-    p,
-  );
+     (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='locus' AND ml.entity_id = l.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`;
+const lociWhere = (p: ListParams): [string, unknown[]][] => [
+  filt("l.season_code", p.season), filt("l.area_code", p.area), flag(p.extra?.nophase, "l.phase IS NULL OR l.phase = ''"),
+  search(["l.code", "l.description", "l.locus_type", "l.phase", "l.period", "l.square"], p.q)];
+const lociOrder = (p: ListParams) =>
+  orderBy({ locus: LOCUS_CODE, square: [["l.square", "t"]], type: [["l.locus_type", "t"]], phase: [["l.phase", "t"]], period: [["l.period", "t"]],
+    opened: [["l.date_open", "n"]], status: [["l.status", "t"]], baskets: [["(SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id)", "r"]] }, p,
+    "l.season_code DESC, l.area_code, l.locus_no");
+
+export function listLoci(p: ListParams) {
+  return paged(LOCI_SELECT, "locus l", lociWhere(p), lociOrder(p), p);
 }
 
 export function listFeatures(p: ListParams) {
@@ -213,12 +213,13 @@ export async function relationsFor(kind: "locus" | "feature", id: string) {
   return { own, incoming };
 }
 
+const BASKETS_OF_LOCUS_ORDER = "b.basket_date, b.basket_no + 0, b.basket_no, b.dup_no";
 export const basketsOfLocus = (id: string) =>
   rows(`SELECT b.basket_no, b.dup_no, b.basket_date, b.content, b.status, b.from_level, b.to_level, b.general_quantity, p.basket_no parent,
           (SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id) readings,
           (SELECT COUNT(*) FROM find_object o WHERE o.basket_id = b.id) objects
         FROM basket b LEFT JOIN basket p ON p.id = b.parent_basket_id
-        WHERE b.locus_id = ? ORDER BY b.basket_date, b.basket_no + 0, b.basket_no`, [id]);
+        WHERE b.locus_id = ? ORDER BY ${BASKETS_OF_LOCUS_ORDER}`, [id]);
 
 export const featuresDugAs = (locusId: string) =>
   rows("SELECT code, season_code, area_code, feature_no, dup_no, feature_type, phase FROM feature WHERE dug_as_locus_id = ? ORDER BY feature_no", [locusId]);
@@ -275,3 +276,35 @@ export async function historyOf(entityType: string, id: string) {
                FROM change_log c LEFT JOIN app_user u ON u.id = c.user_id
                WHERE c.entity_type = ? AND c.entity_id = ? ORDER BY c.id DESC LIMIT 100`, [entityType, id]);
 }
+
+// ------------------------------------------------------------------ previous / next
+export type Neighbors = { prev: Row | null; next: Row | null; pos: number; total: number };
+
+/**
+ * Where a record sits in a list (same filters, same order as the list page), and the records just before
+ * and after it. One query: the list is numbered with ROW_NUMBER() and only three rows come back.
+ */
+async function neighbors(from: string, where: [string, unknown[]][], order: string, idCol: string, cols: string, id: string): Promise<Neighbors | null> {
+  const w = where.filter(([s]) => s);
+  const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
+  const r = await rows(
+    `WITH x AS (SELECT ${idCol} id, ${cols}, ROW_NUMBER() OVER (ORDER BY ${order}) rn FROM ${from} ${clause})
+     SELECT x.*, c.rn cur, (SELECT COUNT(*) FROM x) total FROM x JOIN (SELECT rn FROM x WHERE id = ?) c ON x.rn BETWEEN c.rn - 1 AND c.rn + 1
+     ORDER BY x.rn`, [...w.flatMap(([, a]) => a), id]);
+  if (!r.length) return null;
+  const cur = Number(r[0].cur);
+  return {
+    prev: r.find((x) => Number(x.rn) === cur - 1) ?? null,
+    next: r.find((x) => Number(x.rn) === cur + 1) ?? null,
+    pos: cur,
+    total: Number(r[0].total),
+  };
+}
+
+/** A locus among the loci of a list (filters and sort as on /loci). */
+export const lociNeighbors = (p: ListParams, locusId: string) =>
+  neighbors("locus l", lociWhere(p), lociOrder(p), "l.id", "l.season_code, l.area_code, l.locus_no, l.code", locusId);
+
+/** A basket among the baskets of its locus, in the order of the locus card's Baskets tab. */
+export const basketNeighbors = (locusId: string, basketId: string) =>
+  neighbors("basket b", [["b.locus_id = ?", [locusId]]], BASKETS_OF_LOCUS_ORDER, "b.id", "b.basket_no, b.dup_no", basketId);

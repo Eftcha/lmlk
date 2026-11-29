@@ -27,6 +27,8 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const p = { q: str(sp, "q"), sort: str(sp, "sort"), dir: str(sp, "dir"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { nophase: str(sp, "nophase") } };
   const [res, opts] = await Promise.all([listLoci(p), seasonsAndAreas()]);
+  // Each locus opens with this list's filters and sort, so its page can step to the previous / next one.
+  const inList = `?list=${encodeURIComponent(new URLSearchParams(keep(sp, ["q", "season", "area", "nophase", "sort", "dir"])).toString())}`;
   return (
     <>
       <FilterBar sort={{ sort: p.sort, dir: p.dir }} flags={[{ name: "nophase", label: "No phase", on: p.extra.nophase === "1" }]} path="/loci" q={p.q} placeholder="Code, type, phase, period, description…" selects={[
@@ -36,7 +38,7 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
       <Pager page={res.page} pages={res.pages} total={res.total} params={keep(sp, ["q", "season", "area", "nophase", "sort", "dir"])} />
       <Table rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "nophase"]) }} columns={[
         { label: "", cell: (r) => <Thumb id={r.thumb} />, className: "w-12" },
-        { label: "Locus", sortKey: "locus", cell: (r) => <A href={href.locus(Number(r.season_code), String(r.area_code), Number(r.locus_no))}>{String(r.code)}</A> },
+        { label: "Locus", sortKey: "locus", cell: (r) => <A href={href.locus(Number(r.season_code), String(r.area_code), Number(r.locus_no)) + inList}>{String(r.code)}</A> },
         { label: "Square", sortKey: "square", cell: (r) => r.square as string },
         { label: "Type", sortKey: "type", cell: (r) => r.locus_type as string },
         { label: "Phase", sortKey: "phase", cell: (r) => r.phase as string },

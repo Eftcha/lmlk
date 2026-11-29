@@ -12,9 +12,11 @@ export type RecordTab = TabDef & { content: ReactNode };
  * Layout of every record page: a header that stays in view (breadcrumbs, code, badges, actions),
  * tabs on the left, and a side column with the summary and the first images.
  */
-export function RecordShell({ entity, id, version, crumbs, title, badges, actions, facts, photos, tabs }: {
+export function RecordShell({ entity, id, version, crumbs, title, badges, actions, facts, photos, tabs, pager }: {
   entity: EntityKey; id: string; version: number;
   crumbs: Crumb[]; title: ReactNode; badges?: ReactNode; actions?: ReactNode;
+  /** Previous / next record of the list it belongs to (RecordPager). */
+  pager?: ReactNode;
   facts: [string, ReactNode][]; photos: PhotoItem[]; tabs: RecordTab[];
 }) {
   const shownFacts = facts.filter(([, v]) => v !== null && v !== undefined && v !== "");
@@ -22,7 +24,10 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
     <RecordEditProvider entity={entity} id={id} version={version}>
       <div className="space-y-5">
         <header className="z-10 -mx-4 border-b bg-background/90 px-4 pb-3 backdrop-blur sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:-mt-6 lg:pt-4">
-          <Crumbs items={crumbs} />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <Crumbs items={crumbs} />
+            {pager}
+          </div>
           <div className="mt-1.5 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="code text-2xl font-semibold tracking-tight">{title}</h1>
