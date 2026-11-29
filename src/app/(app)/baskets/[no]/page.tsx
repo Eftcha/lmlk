@@ -113,8 +113,8 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
               {objects.length ? (
                 <Table rows={objects} rowKey={(o) => `${o.object_no}#${o.dup_no}`} columns={[
                   { label: "", cell: (o) => <Thumb id={o.thumb} />, className: "w-12" },
-                  { label: "Object", sortValue: (o) => sortText(o.object_no), cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
-                  { label: "Name", sortValue: (o) => sortText(o.object_name), cell: (o) => o.object_name as string },
+                  { label: "Object no.", sortValue: (o) => sortText(o.object_no), cell: (o) => <A href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A> },
+                  { label: "Object", sortValue: (o) => sortText(o.object_name), cell: (o) => o.object_name as string },
                   { label: "Material", sortValue: (o) => sortText(o.material), cell: (o) => o.material as string },
                   { label: "Period", sortValue: (o) => sortText(o.period), cell: (o) => o.period as string },
                 ]} />
