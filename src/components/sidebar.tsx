@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { SearchButton } from "@/components/command-menu";
+import { SuggestDialog } from "@/components/suggest-dialog";
 import { TellbookMark } from "@/components/tellbook-mark";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,7 @@ export function Sidebar({ nav, navCollapsed, footer, theme }: { nav: ReactNode; 
       </div>
       <SearchButton compact={collapsed} className={collapsed ? "mx-auto" : undefined} />
       <div className="flex-1 overflow-y-auto">{collapsed ? navCollapsed : nav}</div>
+      <SuggestDialog collapsed={collapsed} />
       <div className={cn("flex items-center gap-1", collapsed ? "flex-col" : "")}>
         {theme}
         <button

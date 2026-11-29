@@ -109,6 +109,17 @@ Built around the current season and the person's own area (chosen with "Area ▾
 latest finds with photos, and recent changes (Everyone / Mine). Server details and the import review summary
 are on the admin-only **System** page (account menu).
 
+## Suggestions (improvement ideas from the team)
+
+- **Suggest an improvement** (lightbulb: bottom of the sidebar, top bar on phones, button on the Suggestions page)
+  opens a short form from any page: kind (new feature / something's wrong / change something), title, details,
+  and, ticked by default, a link to the page the person was on.
+- **Suggestions** page (`/suggestions`, sidebar and account menu): everyone sees all suggestions, gives a +1 to the
+  ones they want too (the author's own +1 is counted), and sorts by most +1s or newest. Tabs: Open, Done, Not now, Mine, All.
+- Admins see how many suggestions are still *New* next to "Suggestions", and use **Answer** on each one to set
+  the status (New, Planned, Done, Not now) and write a reply the whole team sees, or delete a duplicate.
+- Tables `suggestion` and `suggestion_vote` (migration 0004).
+
 ## Record screens
 
 - Lists: `/loci`, `/features`, `/baskets`, `/objects`, `/types`, `/botany`, with search, season/area filters and paging.

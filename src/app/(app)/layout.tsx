@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { CommandMenu, SearchButton } from "@/components/command-menu";
 import { FlashToast } from "@/components/flash-toast";
-import { BottomTabs, BottomTabsFallback, SidebarNav, SidebarNavFallback } from "@/components/nav-links";
+import { BottomTabs, BottomTabsFallback, SidebarNavFallback } from "@/components/nav-links";
+import { SidebarNavWithCounts } from "@/components/nav-server";
+import { SuggestDialog } from "@/components/suggest-dialog";
 import { PreviewProvider } from "@/components/preview";
 import { Logo, Sidebar } from "@/components/sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -13,8 +15,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <PreviewProvider>
     <div className="flex min-h-dvh">
       <Sidebar
-        nav={<Suspense fallback={<SidebarNavFallback />}><SidebarNav /></Suspense>}
-        navCollapsed={<Suspense fallback={<SidebarNavFallback collapsed />}><SidebarNav collapsed /></Suspense>}
+        nav={<Suspense fallback={<SidebarNavFallback />}><SidebarNavWithCounts /></Suspense>}
+        navCollapsed={<Suspense fallback={<SidebarNavFallback collapsed />}><SidebarNavWithCounts collapsed /></Suspense>}
         theme={<ThemeToggle />}
         footer={<Suspense fallback={null}><UserMenu /></Suspense>}
       />
@@ -23,6 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Logo />
           <div className="ml-auto flex items-center gap-1">
             <SearchButton compact />
+            <SuggestDialog variant="icon" />
             <ThemeToggle />
             <Suspense fallback={null}><UserMenu compact /></Suspense>
           </div>
