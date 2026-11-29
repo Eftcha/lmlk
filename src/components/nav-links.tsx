@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Castle, Gem, Layers, Leaf, LayoutDashboard, MessagesSquare, Shapes, type LucideIcon } from "lucide-react";
+import { Castle, Gem, Layers, Leaf, LayoutDashboard, MessagesSquare, Shapes, type LucideIcon } from "lucide-react";
+import { Bucket } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export const NAV: { to: string; label: string; icon: LucideIcon; mobile?: boolean; divider?: boolean }[] = [
   { to: "/", label: "Overview", icon: LayoutDashboard },
   { to: "/loci", label: "Loci", icon: Layers, mobile: true },
   { to: "/features", label: "Features", icon: Castle, mobile: true },
-  { to: "/baskets", label: "Baskets", icon: Boxes, mobile: true },
+  { to: "/baskets", label: "Baskets", icon: Bucket, mobile: true },
   { to: "/objects", label: "Objects", icon: Gem, mobile: true },
   { to: "/types", label: "Pottery types", icon: Shapes },
   { to: "/botany", label: "Archaeobotany", icon: Leaf },

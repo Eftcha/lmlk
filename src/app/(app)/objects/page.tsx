@@ -6,6 +6,7 @@ import { listObjects, seasonsAndAreas, suggestions } from "@/lib/data";
 import { keep, sortHref, str, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
 import { requireUser } from "@/lib/auth";
+import { listValue, withParam } from "@/lib/list-context";
 
 export const metadata: Metadata = { title: "Objects" };
 
@@ -26,6 +27,8 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
   const p = { q: str(sp, "q"), sort: str(sp, "sort"), dir: str(sp, "dir"), season: str(sp, "season"), area: str(sp, "area"), page: str(sp, "page"), extra: { name: str(sp, "name") } };
   const [res, opts, sug] = await Promise.all([listObjects(p), seasonsAndAreas(), suggestions("find_object", ["object_name"])]);
   const kept = keep(sp, ["q", "season", "area", "name", "sort", "dir"]);
+  // Each object opens with the filters and sort of this list, so its page can step to the previous / next one.
+  const list = listValue("objects", sp);
   return (
     <>
       <FilterBar sort={{ sort: p.sort, dir: p.dir }} path="/objects" q={p.q} placeholder="Object number, name, material, storage…" selects={[
@@ -38,7 +41,7 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
         { label: "", cell: (r) => <Thumb id={r.thumb} />, className: "w-12" },
         { label: "Object", sortKey: "object", cell: (r) => (
           <>
-            <A href={r.object_no ? href.object(String(r.object_no), Number(r.dup_no)) : null}>{String(r.object_no ?? "—")}</A>
+            <A href={r.object_no ? withParam(href.object(String(r.object_no), Number(r.dup_no)), "list", list) : null}>{String(r.object_no ?? "—")}</A>
             {Number(r.dup_no) > 0 && <> <Badge tone="amber">duplicate #{String(r.dup_no)}</Badge></>}
           </>
         ) },

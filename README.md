@@ -101,10 +101,11 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   and editable beside it: drag it by its title bar, resize it from the corner (the place is remembered on that device),
   ⤢ for full screen. Phones and tablets get the full-screen viewer. Arrows or swipe to move, click to zoom and drag to
   pan, download the original, Esc closes.
-- Previous / next (‹ 3 / 12 › in the record's header, or the ← → keys): a basket steps through the baskets of its
-  locus (the order of the locus's Baskets tab); a locus opened from the loci list steps through that list with its
-  filters and sort (`?list=…`), otherwise through the loci of its season and area. The open tab is kept, and the
-  list name links back to the list at the right page. Arrows typed in a field or in the image window are not used for this.
+- Previous / next (‹ 3 / 12 › in the record's header, or the ← → keys). A record opened from the loci, baskets or
+  objects list steps through that list with its filters and sort (`?list=…`, src/lib/list-context.ts). Otherwise:
+  a locus steps through the loci of its season and area, a basket through the baskets of its locus (order of the
+  locus's Baskets tab), an object through the objects of its basket. The open tab is kept, and the list name links
+  back to the list at the right page. Arrows typed in a field or in the image window are not used for this.
 - References (in text, stratigraphy, summaries) open the record's card in a side panel; links in a card stack with Back.
   Ctrl/⌘-click opens the full page instead.
 

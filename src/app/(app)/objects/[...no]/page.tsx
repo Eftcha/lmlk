@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import { A, Badge, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections } from "@/components/record";
+import { RecordPager } from "@/components/record-pager";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
-import { getObject, joinsOf, photosFor } from "@/lib/data";
+import { getObject, joinsOf, objectListNeighbors, objectNeighbors, photosFor } from "@/lib/data";
 import { fmtNum } from "@/lib/format";
+import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
 import { can } from "@/lib/permissions";
 import { editHref, href, hrefForCode } from "@/lib/urls";
@@ -27,7 +29,16 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
   const o = await getObject(objectNo, dup);
   if (!o) return <NotFound what={`Object ${objectNo}`} />;
   const id = String(o.id);
-  const [joins, photos] = await Promise.all([joinsOf(id), photosFor("object", id)]);
+  // Previous / next: along the objects list it was opened from, otherwise along the objects of its basket.
+  const list = readList("objects", sp);
+  const [joins, photos, nb] = await Promise.all([joinsOf(id), photosFor("object", id),
+    list ? objectListNeighbors(list.params, id) : o.basket_id ? objectNeighbors(String(o.basket_id), id) : null]);
+  const nbLink = (r: Record<string, unknown> | null) => {
+    if (!r?.object_no) return null;
+    const url = href.object(String(r.object_no), Number(r.dup_no));
+    return { href: list ? withParam(url, "list", list.qs) : url, title: `Object ${String(r.object_no)}` };
+  };
+  const basketHref = o.basket_no ? href.basket(String(o.basket_no), Number(o.basket_dup)) : null;
   const ctx = { season: (o.season_code as number) ?? null, area: (o.area_code as string) ?? null };
   const attached = photos.filter((ph) => ph.file_status === "attached").length;
 
@@ -40,6 +51,11 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
         ...(o.basket_no ? [{ label: `Basket ${String(o.basket_no)}`, href: href.basket(String(o.basket_no), Number(o.basket_dup)) }] : []),
         { label: objectNo },
       ]}
+      pager={nb && nb.total > 1 ? (
+        <RecordPager label={list ? "Objects list" : `Objects of basket ${String(o.basket_no)}`} pos={nb.pos} total={nb.total}
+          prev={nbLink(nb.prev)} next={nbLink(nb.next)}
+          backHref={list ? listHref("/objects", list.qs, nb.pos) : basketHref ? `${basketHref}#objects` : undefined} />
+      ) : null}
       title={<>{objectNo} <span className="font-sans text-lg font-normal text-muted-foreground">{String(o.object_name ?? "")}</span></>}
       badges={<>
         {o.material ? <Badge tone="primary">{String(o.material)}</Badge> : null}

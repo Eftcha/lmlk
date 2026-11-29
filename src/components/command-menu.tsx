@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Boxes, Castle, CornerDownLeft, Gem, Layers, Leaf, Search, Shapes, TextSearch } from "lucide-react";
+import { Castle, CornerDownLeft, Gem, Layers, Leaf, Search, Shapes, TextSearch } from "lucide-react";
+import { Bucket } from "@/components/icons";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { NAV } from "@/components/nav-links";
 import { cn } from "@/lib/utils";
 
 type Hit = { group: string; label: string; sub?: string; href: string };
 const ICONS: Record<string, typeof Layers> = {
-  Loci: Layers, Features: Castle, Baskets: Boxes, Objects: Gem, "Pottery types": Shapes, "Object names": Gem, "Search text": TextSearch,
+  Loci: Layers, Features: Castle, Baskets: Bucket, Objects: Gem, "Pottery types": Shapes, "Object names": Gem, "Search text": TextSearch,
 };
 const OPEN_EVENT = "azk:open-command";
 

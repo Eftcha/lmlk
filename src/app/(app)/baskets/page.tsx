@@ -7,6 +7,7 @@ import { fmtDate, fmtNum, STATUS_LABEL } from "@/lib/format";
 import { keep, sortHref, str, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
 import { requireUser } from "@/lib/auth";
+import { listValue, withParam } from "@/lib/list-context";
 
 export const metadata: Metadata = { title: "Baskets" };
 
@@ -28,6 +29,8 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
     extra: { content: str(sp, "content"), status: str(sp, "status"), nolocus: str(sp, "nolocus"), dups: str(sp, "dups") } };
   const [res, opts, sug] = await Promise.all([listBaskets(p), seasonsAndAreas(), suggestions("basket", ["content"])]);
   const kept = keep(sp, ["q", "season", "area", "content", "status", "nolocus", "dups", "sort", "dir"]);
+  // Each basket opens with the filters and sort of this list, so its page can step to the previous / next one.
+  const list = listValue("baskets", sp);
   return (
     <>
       <FilterBar sort={{ sort: p.sort, dir: p.dir }} flags={[{ name: "nolocus", label: "No locus", on: p.extra.nolocus === "1" }, { name: "dups", label: "Number used twice", on: p.extra.dups === "1" }]} path="/baskets" q={p.q} placeholder="Basket number, locus, comment…" selects={[
@@ -40,7 +43,7 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
       <Table rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "content", "status", "nolocus", "dups"]) }} columns={[
         { label: "Basket", sortKey: "basket", cell: (r) => (
           <>
-            <A href={href.basket(String(r.basket_no), Number(r.dup_no))}>{String(r.basket_no)}</A>
+            <A href={withParam(href.basket(String(r.basket_no), Number(r.dup_no)), "list", list)}>{String(r.basket_no)}</A>
             {Number(r.dup_no) > 0 && <> <Badge tone="amber">duplicate #{String(r.dup_no)}</Badge></>}
           </>
         ) },

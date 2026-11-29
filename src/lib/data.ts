@@ -93,36 +93,40 @@ export function listFeatures(p: ListParams) {
   );
 }
 
+const BASKETS_FROM = "basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id";
+const basketsWhere = (p: ListParams): [string, unknown[]][] => [
+  filt("b.season_code", p.season), filt("b.area_code", p.area), filt("b.content", p.extra?.content), filt("b.status", p.extra?.status),
+  flag(p.extra?.nolocus, "b.locus_id IS NULL"),
+  flag(p.extra?.dups, "b.basket_no IN (SELECT basket_no FROM (SELECT basket_no FROM basket WHERE dup_no > 0) d)"),
+  search(["b.basket_no", "l.code", "b.comment", "b.content", "b.square"], p.q)];
+const basketsOrder = (p: ListParams) =>
+  orderBy({ basket: [["b.basket_no + 0", "n"], ["b.basket_no", "t"]], locus: LOCUS_CODE, date: [["b.basket_date", "n"]], content: [["b.content", "t"]],
+    status: [["b.status", "t"]], from: [["b.from_level", "n"]], level: [["b.to_level", "n"]], parent: [["p.basket_no + 0", "n"]] }, p,
+    "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no");
+
 export function listBaskets(p: ListParams) {
   return paged(
     `b.id, b.basket_no, b.dup_no, b.basket_date, b.content, b.status, b.square, b.from_level, b.to_level, b.season_code, b.area_code,
      l.code locus, LEFT(b.comment, 120) comment, p.basket_no parent,
      (SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id) readings`,
-    "basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id",
-    [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("b.content", p.extra?.content), filt("b.status", p.extra?.status),
-     flag(p.extra?.nolocus, "b.locus_id IS NULL"),
-     flag(p.extra?.dups, "b.basket_no IN (SELECT basket_no FROM (SELECT basket_no FROM basket WHERE dup_no > 0) d)"),
-     search(["b.basket_no", "l.code", "b.comment", "b.content", "b.square"], p.q)],
-    orderBy({ basket: [["b.basket_no + 0", "n"], ["b.basket_no", "t"]], locus: LOCUS_CODE, date: [["b.basket_date", "n"]], content: [["b.content", "t"]],
-      status: [["b.status", "t"]], from: [["b.from_level", "n"]], level: [["b.to_level", "n"]], parent: [["p.basket_no + 0", "n"]] }, p,
-      "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no"),
-    p,
-  );
+    BASKETS_FROM, basketsWhere(p), basketsOrder(p), p);
 }
+
+const OBJECTS_FROM = "find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN pottery_type t ON t.id = o.pottery_type_id";
+const objectsWhere = (p: ListParams): [string, unknown[]][] => [
+  filt("b.season_code", p.season), filt("b.area_code", p.area), filt("o.object_name", p.extra?.name),
+  search(["o.object_no", "o.object_name", "o.material", "o.description", "o.period", "l.code", "o.storage_location"], p.q)];
+const objectsOrder = (p: ListParams) =>
+  orderBy({ object: [["SUBSTRING_INDEX(o.object_no, '/', 1) + 0", "n"], ["o.serial_no", "n"], ["o.object_no", "t"]], name: [["o.object_name", "t"]],
+    material: [["o.material", "t"]], type: [["t.type_code", "t"]], period: [["o.period", "t"]], locus: LOCUS_CODE }, p,
+    "b.season_code DESC, o.object_no, o.dup_no");
 
 export function listObjects(p: ListParams) {
   return paged(
     `o.id, o.object_no, o.dup_no, o.object_name, o.material, o.period, l.code locus, b.season_code, b.area_code,
      LEFT(o.description, 120) description, t.type_code,
      (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`,
-    "find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN pottery_type t ON t.id = o.pottery_type_id",
-    [filt("b.season_code", p.season), filt("b.area_code", p.area), filt("o.object_name", p.extra?.name),
-     search(["o.object_no", "o.object_name", "o.material", "o.description", "o.period", "l.code", "o.storage_location"], p.q)],
-    orderBy({ object: [["SUBSTRING_INDEX(o.object_no, '/', 1) + 0", "n"], ["o.serial_no", "n"], ["o.object_no", "t"]], name: [["o.object_name", "t"]],
-      material: [["o.material", "t"]], type: [["t.type_code", "t"]], period: [["o.period", "t"]], locus: LOCUS_CODE }, p,
-      "b.season_code DESC, o.object_no, o.dup_no"),
-    p,
-  );
+    OBJECTS_FROM, objectsWhere(p), objectsOrder(p), p);
 }
 
 export function listTypes(p: ListParams) {
@@ -243,10 +247,11 @@ export const subBaskets = (basketId: string) =>
   rows(`SELECT basket_no, dup_no, basket_date, content, status, from_level, to_level FROM basket
         WHERE parent_basket_id = ? ORDER BY basket_no + 0, basket_no`, [basketId]);
 
+const OBJECTS_OF_BASKET_ORDER = "o.serial_no, o.object_no, o.dup_no";
 export const objectsOfBasket = (basketId: string) =>
   rows(`SELECT o.object_no, o.dup_no, o.object_name, o.material, o.period,
           (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb
-        FROM find_object o WHERE o.basket_id = ? ORDER BY o.serial_no, o.object_no`, [basketId]);
+        FROM find_object o WHERE o.basket_id = ? ORDER BY ${OBJECTS_OF_BASKET_ORDER}`, [basketId]);
 
 export const botanyOfBasket = (basketId: string) =>
   rows("SELECT id, sample_type, c14_relevant FROM archaeobotany_sample WHERE basket_id = ?", [basketId]);
@@ -308,3 +313,15 @@ export const lociNeighbors = (p: ListParams, locusId: string) =>
 /** A basket among the baskets of its locus, in the order of the locus card's Baskets tab. */
 export const basketNeighbors = (locusId: string, basketId: string) =>
   neighbors("basket b", [["b.locus_id = ?", [locusId]]], BASKETS_OF_LOCUS_ORDER, "b.id", "b.basket_no, b.dup_no", basketId);
+
+/** A basket among the baskets of a list (filters and sort as on /baskets). */
+export const basketListNeighbors = (p: ListParams, basketId: string) =>
+  neighbors(BASKETS_FROM, basketsWhere(p), basketsOrder(p), "b.id", "b.basket_no, b.dup_no", basketId);
+
+/** An object among the objects of a list (filters and sort as on /objects). */
+export const objectListNeighbors = (p: ListParams, objectId: string) =>
+  neighbors(OBJECTS_FROM, objectsWhere(p), objectsOrder(p), "o.id", "o.object_no, o.dup_no", objectId);
+
+/** An object among the objects of its basket, in the order of the basket's Objects tab. */
+export const objectNeighbors = (basketId: string, objectId: string) =>
+  neighbors("find_object o", [["o.basket_id = ?", [basketId]]], OBJECTS_OF_BASKET_ORDER, "o.id", "o.object_no, o.dup_no", objectId);
