@@ -105,6 +105,14 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   baskets or objects list steps through that list with its filters, column filters and sort (`?list=…`,
   src/lib/list-context.ts). Otherwise: a locus or feature steps through its season and area, a basket through the
   baskets of its locus (order of the locus's Baskets tab), an object through the objects of its basket.
+- Searching a list for a record number (L411, 14/W1/L411, F506, 52532, 52532/50) shows the record itself first
+  (several rows when the number exists in several seasons or twice), then **Mentioned in**: every locus, feature,
+  basket or object whose text refers to it, with the field and the sentence (src/lib/mentions.ts: same parser and
+  season / area rules as the links in text). "Search every text…" switches to a plain search (`?text=1`).
+  Ctrl+K offers "Where … is mentioned" for these searches.
+- Recently viewed: each list shows the records of its kind opened last on this device, newest first, and Ctrl+K
+  shows them before typing (src/components/recent.tsx). The menu brings each list back as it was left (filters,
+  sort, page); "Clear all" starts afresh.
 - Column headers (every table): click for A → Z / Z → A and a filter that fits the column: tick values (with counts,
   as in Excel), "contains" for codes and long text, or from–to for levels, counts and dates. On the list pages the
   filter is in the address (`f.period=LB|LB III`, `f.level=330..340`, `f.opened=2014-08-01..`, see src/lib/col-filters.ts),

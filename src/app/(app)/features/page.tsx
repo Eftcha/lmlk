@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar, Thumb } from "@/components/filter-bar";
 import { NewButton } from "@/components/record";
+import { SearchSplit } from "@/components/search-split";
 import { A, Badge, type Column, columnLabels, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
-import { filterKinds, listFeatures, seasonsAndAreas, suggestions } from "@/lib/data";
+import { filterKinds, identifiedRecords, listFeatures, seasonsAndAreas, suggestions } from "@/lib/data";
 import { keep, sortHref, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
 import { requireUser } from "@/lib/auth";
@@ -15,6 +17,7 @@ export default function Page({ searchParams }: PageProps<"/features">) {
   return (
     <div className="space-y-4">
       <PageHeader title="Features" actions={<Suspense fallback={null}><NewButton href="/new/feature" entity="feature">New feature</NewButton></Suspense>} />
+      <RecentStrip kind="feature" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
@@ -29,8 +32,8 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
   const kinds = filterKinds("features");
   // Each feature opens with the filters and sort of this list, so its page can step to the previous / next one.
   const list = listValue("features", sp);
-  const [res, opts, sug] = await Promise.all([listFeatures(p), seasonsAndAreas(), suggestions("feature", ["feature_type"])]);
-  const kept = keep(sp, ["q", "season", "area", "type", "sort", "dir"]);
+  const [res, opts, sug, found] = await Promise.all([listFeatures(p), seasonsAndAreas(), suggestions("feature", ["feature_type"]), sp.text === "1" ? null : identifiedRecords("features", p)]);
+  const kept = keep(sp, ["q", "season", "area", "type", "sort", "dir", "text"]);
   const columns: Column<(typeof res.rows)[number]>[] = [
     { label: "", cell: (r) => <Thumb id={r.thumb} />, className: "w-12" },
     { label: "Feature", sortKey: "feature", cell: (r) => (
@@ -53,9 +56,16 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
         { name: "area", label: "Area", options: opts.areas, value: p.area },
         { name: "type", label: "Type", options: sug.feature_type.slice(0, 60).sort(), value: p.extra.type },
       ]} />
+      {found ? (
+        <SearchSplit found={found} columns={columns} rowKey={(r) => String(r.id)}
+          plainHref={`/features?${new URLSearchParams({ ...keep(sp, ["q", "season", "area", "sort", "dir"]), text: "1" })}`} />
+      ) : (
+        <>
       <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
       <Table filters={{ list: "features", kinds, active: p.cols }} rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "type"]) }} columns={columns} />
       <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
+        </>
+      )}
     </>
   );
 }

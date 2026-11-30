@@ -62,6 +62,14 @@ export async function GET(req: Request) {
       hits.push({ group: "Objects", label: String(r.object_no), sub: [r.object_name, r.material].filter(Boolean).join(" · "), href: href.object(String(r.object_no)) });
     }
   }
+  // Where the record is mentioned: its list page splits "the record itself" from "mentioned in".
+  const firstOf = (group: string) => hits.findIndex((h) => h.group === group);
+  for (const [group, list] of [["Loci", "loci"], ["Features", "features"], ["Baskets", "baskets"], ["Objects", "objects"]] as const) {
+    if (firstOf(group) < 0) continue;
+    const what = group === "Baskets" ? `basket ${raw.replace(/^B\.?\s*/i, "")}` : raw;
+    hits.push({ group: "Mentions", label: `Where ${what} is mentioned`, sub: "the record and the texts that refer to it", href: `/${list}?q=${encodeURIComponent(raw)}` });
+    break;
+  }
   // Words: pottery types and object names
   if (/[a-z]{2,}/i.test(raw) && !hits.length) {
     for (const r of await rows("SELECT type_code, vessel_class, period FROM pottery_type WHERE type_code LIKE ? OR vessel_class LIKE ? ORDER BY type_code LIMIT 6", [`${like(q)}%`, `${like(raw)}%`])) {

@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar, Thumb } from "@/components/filter-bar";
 import { NewButton } from "@/components/record";
+import { SearchSplit } from "@/components/search-split";
 import { A, type Column, columnLabels, PageHeader, Pager, Skeleton, StatusBadge, Table } from "@/components/app-ui";
-import { filterKinds, listLoci, seasonsAndAreas } from "@/lib/data";
+import { filterKinds, identifiedRecords, listLoci, seasonsAndAreas } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { keep, sortHref, type SP } from "@/lib/params";
 import { href } from "@/lib/urls";
@@ -16,6 +18,7 @@ export default function Page({ searchParams }: PageProps<"/loci">) {
   return (
     <div className="space-y-4">
       <PageHeader title="Loci" actions={<Suspense fallback={null}><NewButton href="/new/locus" entity="locus">New locus</NewButton></Suspense>} />
+      <RecentStrip kind="locus" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
@@ -28,7 +31,7 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const p = listParams("loci", sp);
   const kinds = filterKinds("loci");
-  const [res, opts] = await Promise.all([listLoci(p), seasonsAndAreas()]);
+  const [res, opts, found] = await Promise.all([listLoci(p), seasonsAndAreas(), sp.text === "1" ? null : identifiedRecords("loci", p)]);
   // Each locus opens with this list's filters and sort, so its page can step to the previous / next one.
   const list = listValue("loci", sp);
   const columns: Column<(typeof res.rows)[number]>[] = [
@@ -49,9 +52,16 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
         { name: "season", label: "Season", options: opts.seasons, value: p.season },
         { name: "area", label: "Area", options: opts.areas, value: p.area },
       ]} />
+      {found ? (
+        <SearchSplit found={found} columns={columns} rowKey={(r) => String(r.id)}
+          plainHref={`/loci?${new URLSearchParams({ ...keep(sp, ["q", "season", "area", "sort", "dir"]), text: "1" })}`} />
+      ) : (
+        <>
       <Pager page={res.page} pages={res.pages} total={res.total} params={keep(sp, ["q", "season", "area", "nophase", "sort", "dir"])} />
       <Table filters={{ list: "loci", kinds, active: p.cols }} rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "nophase"]) }} columns={columns} />
       <Pager page={res.page} pages={res.pages} total={res.total} params={keep(sp, ["q", "season", "area", "nophase", "sort", "dir"])} />
+        </>
+      )}
     </>
   );
 }

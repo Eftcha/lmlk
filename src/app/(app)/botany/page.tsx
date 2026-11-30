@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar } from "@/components/filter-bar";
 import { A, type Column, columnLabels, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
 import { filterKinds, listBotany, seasonsAndAreas } from "@/lib/data";
@@ -15,6 +16,7 @@ export default function Page({ searchParams }: PageProps<"/botany">) {
   return (
     <div className="space-y-4">
       <PageHeader title="Archaeobotany samples" />
+      <RecentStrip kind="archaeobotany" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>

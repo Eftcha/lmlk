@@ -2,15 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Castle, CornerDownLeft, Gem, Layers, Leaf, Search, Shapes, TextSearch } from "lucide-react";
+import { Castle, CornerDownLeft, Gem, History, Layers, Leaf, Search, Shapes, TextSearch } from "lucide-react";
 import { Bucket } from "@/components/icons";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { NAV } from "@/components/nav-links";
+import { useRecent } from "@/components/recent";
 import { cn } from "@/lib/utils";
 
 type Hit = { group: string; label: string; sub?: string; href: string };
 const ICONS: Record<string, typeof Layers> = {
-  Loci: Layers, Features: Castle, Baskets: Bucket, Objects: Gem, "Pottery types": Shapes, "Object names": Gem, "Search text": TextSearch,
+  Loci: Layers, Features: Castle, Baskets: Bucket, Objects: Gem, "Pottery types": Shapes, "Object names": Gem, "Search text": TextSearch, Mentions: TextSearch,
 };
 const OPEN_EVENT = "azk:open-command";
 
@@ -47,6 +48,7 @@ export function CommandMenu() {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState("");
   const seq = useRef(0);
+  const recent = useRecent(undefined, 8);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -102,6 +104,16 @@ export function CommandMenu() {
         <CommandInput value={q} onValueChange={(v) => { setQ(v); if (!v.trim()) setHits([]); }} placeholder="12/W1/L105, L105, 50083, 50083/1, BL101a, lamp…" />
         <CommandList className="max-h-[60vh]">
           {term && !loading && !hits.length && <CommandEmpty>Nothing found for “{term}”.</CommandEmpty>}
+          {!term && recent.length > 0 && (
+            <CommandGroup heading="Recently viewed">
+              {recent.map((r) => (
+                <CommandItem key={r.href} value={"recent " + r.href} onSelect={() => go(r.href)}>
+                  <History /> <span className="code">{r.label}</span>
+                  <CornerDownLeft className="ml-auto opacity-0 group-data-[selected=true]/command-item:opacity-60" />
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
           {!term && (
             <CommandGroup heading="Pages">
               {NAV.map((n) => (

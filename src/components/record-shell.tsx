@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Crumbs, type Crumb } from "@/components/crumbs";
 import { Gallery } from "@/components/gallery";
+import { RecentTracker } from "@/components/recent";
 import { RecordEditProvider } from "@/components/record-edit";
 import { RecordTabs, type TabDef } from "@/components/record-tabs";
 import type { PhotoItem } from "@/components/app-ui";
@@ -22,6 +23,7 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
   const shownFacts = facts.filter(([, v]) => v !== null && v !== undefined && v !== "");
   return (
     <RecordEditProvider entity={entity} id={id} version={version}>
+      <Suspense fallback={null}><RecentTracker kind={entity} /></Suspense>
       <div className="space-y-5">
         <header className="z-10 -mx-4 border-b bg-background/90 px-4 pb-3 backdrop-blur sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:-mt-6 lg:pt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Castle, Gem, Layers, Leaf, LayoutDashboard, MessagesSquare, Shapes, type LucideIcon } from "lucide-react";
 import { Bucket } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,31 @@ export const NAV: { to: string; label: string; icon: LucideIcon; mobile?: boolea
   { to: "/suggestions", label: "Suggestions", icon: MessagesSquare, divider: true },
 ];
 
+// The lists remember their filters, sort and page on this device: the menu brings you back to the list as you
+// left it ("Clear all" on the list starts afresh).
+const LISTS = new Set(["/loci", "/features", "/baskets", "/objects", "/types", "/botany"]);
+const listKey = (to: string) => `azk.list:${to}`;
+function useListLinks(path: string): (to: string) => string {
+  const search = useSearchParams().toString();
+  const [saved, setSaved] = useState<Record<string, string>>({});
+  useEffect(() => {
+    try {
+      if (LISTS.has(path)) {
+        const keep = new URLSearchParams(search);
+        keep.delete("list");
+        localStorage.setItem(listKey(path), keep.toString());
+      }
+    } catch { /* private window: plain links */ }
+    const load = () => {
+      const out: Record<string, string> = {};
+      try { for (const to of LISTS) { const v = localStorage.getItem(listKey(to)); if (v) out[to] = v; } } catch { /* ignore */ }
+      setSaved(out);
+    };
+    load();
+  }, [path, search]);
+  return (to) => (saved[to] ? `${to}?${saved[to]}` : to);
+}
+
 /** Small counts next to menu items (e.g. new suggestions, for admins), keyed by the item's address. */
 export type NavBadges = Record<string, number>;
 
@@ -25,14 +51,15 @@ const isActive = (path: string, to: string) => (to === "/" ? path === "/" : path
 /** Sidebar navigation (desktop). `collapsed` shows icons only. */
 export function SidebarNav({ collapsed = false, badges = {} }: { collapsed?: boolean; badges?: NavBadges }) {
   const path = usePathname();
-  return <SidebarLinks path={path} collapsed={collapsed} badges={badges} />;
+  const linkFor = useListLinks(path);
+  return <SidebarLinks path={path} collapsed={collapsed} badges={badges} linkFor={linkFor} />;
 }
 
 export function SidebarNavFallback({ collapsed = false }: { collapsed?: boolean }) {
   return <SidebarLinks path="" collapsed={collapsed} badges={{}} />;
 }
 
-function SidebarLinks({ path, collapsed, badges }: { path: string; collapsed: boolean; badges: NavBadges }) {
+function SidebarLinks({ path, collapsed, badges, linkFor = (to) => to }: { path: string; collapsed: boolean; badges: NavBadges; linkFor?: (to: string) => string }) {
   return (
     <nav className="flex flex-col gap-0.5">
       {NAV.map(({ to, label, icon: Icon, divider }) => {
@@ -41,7 +68,7 @@ function SidebarLinks({ path, collapsed, badges }: { path: string; collapsed: bo
         return (
           <Link
             key={to}
-            href={to}
+            href={linkFor(to)}
             title={collapsed ? (count ? `${label} (${count} new)` : label) : undefined}
             className={cn(
               "relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
@@ -74,20 +101,21 @@ function SidebarLinks({ path, collapsed, badges }: { path: string; collapsed: bo
 /** Bottom tab bar on tablets and phones: the four lists people use all day, within thumb reach. */
 export function BottomTabs() {
   const path = usePathname();
-  return <BottomLinks path={path} />;
+  const linkFor = useListLinks(path);
+  return <BottomLinks path={path} linkFor={linkFor} />;
 }
 
 export function BottomTabsFallback() {
   return <BottomLinks path="" />;
 }
 
-function BottomLinks({ path }: { path: string }) {
+function BottomLinks({ path, linkFor = (to) => to }: { path: string; linkFor?: (to: string) => string }) {
   return (
     <>
       {NAV.filter((n) => n.mobile).map(({ to, label, icon: Icon }) => {
         const active = isActive(path, to);
         return (
-          <Link key={to} href={to} className={cn("flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}>
+          <Link key={to} href={linkFor(to)} className={cn("flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}>
             <Icon className={cn("size-5", active && "stroke-[2.25]")} />
             {label}
           </Link>

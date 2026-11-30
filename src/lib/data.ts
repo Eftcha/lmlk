@@ -2,6 +2,7 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { EMPTY_VALUE, type FilterKind } from "@/lib/col-filters";
 import { db } from "@/lib/db";
+import { basketTarget, featureTarget, locusTarget, objectTarget, type MentionTarget } from "@/lib/mentions";
 import type { PhotoItem } from "@/components/app-ui";
 
 type Row = RowDataPacket & Record<string, unknown>;
@@ -235,6 +236,64 @@ export const listBaskets = (p: ListParams) => listRecords("baskets", p);
 export const listObjects = (p: ListParams) => listRecords("objects", p);
 export const listTypes = (p: ListParams) => listRecords("types", p);
 export const listBotany = (p: ListParams) => listRecords("botany", p);
+
+/**
+ * A search for a record number (L411, 14/W1/L411, F506, basket 52532, object 52532/50) on its own list:
+ * the record itself (one row, or several when the number is used in several seasons or twice), shown apart
+ * from the records that mention it (see mentions.ts). Null when the search is not a record number of that list.
+ */
+type Ident = { cond: [string, unknown[]]; title: string };
+const codeQuery = (kind: "L" | "F", q: string, alias: string, noCol: string): Ident | null => {
+  const m = q.trim().match(new RegExp(`^(?:AZK\\s*/\\s*)?(?:(\\d{2})\\s*/\\s*)?(?:([A-Z]\\d{0,2})\\s*/\\s*)?${kind}?\\s*\\.?\\s*(\\d{1,3})$`, "i"));
+  if (!m) return null;
+  const [, season, area, no] = m;
+  const parts: [string, unknown][] = [[`${alias}.${noCol} = ?`, Number(no)]];
+  if (season) parts.push([`${alias}.season_code = ?`, Number(season)]);
+  if (area) parts.push([`${alias}.area_code = ?`, area.toUpperCase()]);
+  return {
+    cond: [parts.map(([c]) => c).join(" AND "), parts.map(([, v]) => v)],
+    title: `${kind === "L" ? "Locus" : "Feature"} ${[season, area?.toUpperCase()].filter(Boolean).map((x) => x + "/").join("")}${kind}${Number(no)}`,
+  };
+};
+const IDENT: Partial<Record<ListName, { parse: (q: string) => Ident | null; target: (r: Row) => MentionTarget }>> = {
+  loci: {
+    parse: (q) => codeQuery("L", q, "l", "locus_no"),
+    target: (r) => locusTarget(Number(r.season_code), String(r.area_code), Number(r.locus_no), String(r.code)),
+  },
+  features: {
+    parse: (q) => codeQuery("F", q, "f", "feature_no"),
+    target: (r) => featureTarget(Number(r.season_code), String(r.area_code), Number(r.feature_no), String(r.code)),
+  },
+  baskets: {
+    parse: (q) => {
+      const m = q.trim().match(/^(?:B|Basket|Bsk)?\s*\.?\s*#?\s*(\d{4,6}(?:\.\d{1,2})?)$/i);
+      return m ? { cond: ["b.basket_no = ?", [m[1]]], title: `Basket ${m[1]}` } : null;
+    },
+    target: (r) => basketTarget(String(r.basket_no)),
+  },
+  objects: {
+    parse: (q) => {
+      const m = q.trim().match(/^(\d{4,6}(?:\.\d{1,2})?)\s*\/\s*(\d{1,3})$/);
+      if (!m) return null;
+      const no = `${m[1]}/${Number(m[2])}`;
+      return { cond: ["o.object_no = ?", [no]], title: `Object ${no}` };
+    },
+    target: (r) => objectTarget(String(r.object_no)),
+  },
+};
+
+export async function identifiedRecords(name: ListName, p: ListParams): Promise<{ title: string; rows: Row[]; targets: MentionTarget[] } | null> {
+  const id = IDENT[name];
+  const parsed = id && p.q ? id.parse(p.q) : null;
+  if (!id || !parsed) return null;
+  const d = LISTS[name];
+  const w = [...whereOf(name, { ...p, q: undefined }), parsed.cond].filter(([c]) => c);
+  const found = await rows(`SELECT ${d.select} FROM ${d.from} WHERE ${w.map(([c]) => `(${c})`).join(" AND ")} ORDER BY ${orderOf(name, p)} LIMIT 50`,
+    w.flatMap(([, a]) => a));
+  if (!found.length) return null;
+  const targets = [...new Map(found.map((r) => { const t = id.target(r); return [t.href, t] as const; })).values()];
+  return { title: parsed.title, rows: found, targets };
+}
 
 /**
  * The values of one column across the list as it is now filtered, ignoring that column's own filter

@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar, Thumb } from "@/components/filter-bar";
 import { A, Badge, type Column, columnLabels, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
-import { filterKinds, listObjects, seasonsAndAreas, suggestions } from "@/lib/data";
+import { filterKinds, identifiedRecords, listObjects, seasonsAndAreas, suggestions } from "@/lib/data";
 import { keep, sortHref, type SP } from "@/lib/params";
 import { href, hrefForCode } from "@/lib/urls";
 import { requireUser } from "@/lib/auth";
+import { SearchSplit } from "@/components/search-split";
 import { listParams, listValue, withParam } from "@/lib/list-context";
 
 export const metadata: Metadata = { title: "Objects" };
@@ -14,6 +16,7 @@ export default function Page({ searchParams }: PageProps<"/objects">) {
   return (
     <div className="space-y-4">
       <PageHeader title="Objects" />
+      <RecentStrip kind="object" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
@@ -26,8 +29,8 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const p = listParams("objects", sp);
   const kinds = filterKinds("objects");
-  const [res, opts, sug] = await Promise.all([listObjects(p), seasonsAndAreas(), suggestions("find_object", ["object_name"])]);
-  const kept = keep(sp, ["q", "season", "area", "name", "sort", "dir"]);
+  const [res, opts, sug, found] = await Promise.all([listObjects(p), seasonsAndAreas(), suggestions("find_object", ["object_name"]), sp.text === "1" ? null : identifiedRecords("objects", p)]);
+  const kept = keep(sp, ["q", "season", "area", "name", "sort", "dir", "text"]);
   // Each object opens with the filters and sort of this list, so its page can step to the previous / next one.
   const list = listValue("objects", sp);
   const columns: Column<(typeof res.rows)[number]>[] = [
@@ -51,9 +54,16 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
         { name: "area", label: "Area", options: opts.areas, value: p.area },
         { name: "name", label: "Object", options: [...sug.object_name].sort((x, y) => x.localeCompare(y, "en", { sensitivity: "base" })), value: p.extra.name },
       ]} />
+      {found ? (
+        <SearchSplit found={found} columns={columns} rowKey={(r) => String(r.id)}
+          plainHref={`/objects?${new URLSearchParams({ ...keep(sp, ["q", "season", "area", "sort", "dir"]), text: "1" })}`} />
+      ) : (
+        <>
       <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
       <Table filters={{ list: "objects", kinds, active: p.cols }} rows={res.rows} rowKey={(r) => String(r.id)} sort={{ key: p.sort, dir: p.dir, href: sortHref(sp, ["q", "season", "area", "name"]) }} columns={columns} />
       <Pager page={res.page} pages={res.pages} total={res.total} params={kept} />
+        </>
+      )}
     </>
   );
 }
