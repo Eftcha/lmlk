@@ -12,7 +12,8 @@ import type { EntityKey } from "@/lib/entities";
 export type RecentItem = { kind: EntityKey; label: string; href: string; at: number };
 const KEY = "azk.recent.v1";
 const MAX = 40;
-const EVENT = "azk:recent";
+export const RECENT_EVENT = "azk:recent";
+const EVENT = RECENT_EVENT;
 
 export function readRecent(): RecentItem[] {
   try {
@@ -30,20 +31,29 @@ const identity = (href: string) => {
   return dup ? `${path}?dup=${dup}` : path;
 };
 
-/** On a record page: remembers it, named as in its heading (AZK/ left out). */
-export function RecentTracker({ kind }: { kind: EntityKey }) {
+/** On a record page: remembers it, by the name it is given (or its heading, once that has arrived). */
+export function RecentTracker({ kind, label }: { kind: EntityKey; label?: string }) {
   const path = usePathname();
   const search = useSearchParams().toString();
   useEffect(() => {
-    const label = document.querySelector("main h1")?.textContent?.replace(/^AZK\//, "").replace(/\s+/g, " ").trim();
-    if (!label) return;
     const href = search ? `${path}?${search}` : path;
-    const items = [{ kind, label, href, at: Date.now() }, ...readRecent().filter((i) => identity(i.href) !== identity(href))].slice(0, MAX);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(items));
-      window.dispatchEvent(new Event(EVENT));
-    } catch { /* private window: nothing is remembered */ }
-  }, [kind, path, search]);
+    const save = (name: string) => {
+      const items = [{ kind, label: name, href, at: Date.now() }, ...readRecent().filter((i) => identity(i.href) !== identity(href))].slice(0, MAX);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(items));
+        window.dispatchEvent(new Event(EVENT));
+      } catch { /* private window: nothing is remembered */ }
+    };
+    const clean = (t: string) => t.replace(/^AZK\//, "").replace(/\s+/g, " ").trim();
+    if (label) { save(clean(label)); return; }
+    // The heading can stream in after this part of the page: look again for a few seconds.
+    let tries = 0;
+    const timer = setInterval(() => {
+      const h = document.querySelector("h1.code")?.textContent;
+      if (h || ++tries > 20) { clearInterval(timer); if (h) save(clean(h)); }
+    }, 250);
+    return () => clearInterval(timer);
+  }, [kind, label, path, search]);
   return null;
 }
 

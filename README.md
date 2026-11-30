@@ -110,9 +110,10 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   basket or object whose text refers to it, with the field and the sentence (src/lib/mentions.ts: same parser and
   season / area rules as the links in text). "Search every text…" switches to a plain search (`?text=1`).
   Ctrl+K offers "Where … is mentioned" for these searches.
-- Recently viewed: each list shows the records of its kind opened last on this device, newest first, and Ctrl+K
-  shows them before typing (src/components/recent.tsx). The menu brings each list back as it was left (filters,
-  sort, page); "Clear all" starts afresh.
+- Back to where you were (on this device): Loci, Features, Baskets, Objects… in the menu open the record of that kind
+  viewed last (its number is shown next to the name), so moving from a basket to its locus and back needs no search.
+  From inside a section the same item opens its list as it was left (filters, sort, page). Each list also shows
+  "Recently viewed", and Ctrl+K lists them before typing (src/components/recent.tsx, nav-links.tsx).
 - Column headers (every table): click for A → Z / Z → A and a filter that fits the column: tick values (with counts,
   as in Excel), locus / feature numbers as in FileMaker ("L411, L412", "14/W1/L411"), basket numbers ("52532, 52540..52560"),
   "contains" for long text, or from–to for levels, counts and dates. Filters on several columns combine (e.g. W1 + L411 +

@@ -23,7 +23,7 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
   const shownFacts = facts.filter(([, v]) => v !== null && v !== undefined && v !== "");
   return (
     <RecordEditProvider entity={entity} id={id} version={version}>
-      <Suspense fallback={null}><RecentTracker kind={entity} /></Suspense>
+      <Suspense fallback={null}><RecentTracker kind={entity} label={typeof title === "string" ? title : undefined} /></Suspense>
       <div className="space-y-5">
         <header className="z-10 -mx-4 border-b bg-background/90 px-4 pb-3 backdrop-blur sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:-mt-6 lg:pt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
