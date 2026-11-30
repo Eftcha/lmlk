@@ -2,11 +2,13 @@
 //
 // One value per column, kept in the address as f.<column>=… on the list pages:
 //   list   values separated by "|", "(empty)" for blank   f.period=LB|IA I
-//   text   contains                                       f.locus=L41
+//   text   contains                                       f.description=floor
+//   code   locus / feature numbers, comma-separated       f.locus=L411, L412   (also 14/W1/L411)
+//   basket basket numbers, comma-separated, or a range    f.basket=52532, 52540..52560
 //   range  numbers, either side optional                  f.level=330..340.5
 //   date   dates, either side optional                    f.opened=2014-08-01..2014-08-31
 
-export type FilterKind = "list" | "text" | "range" | "date";
+export type FilterKind = "list" | "text" | "code" | "basket" | "range" | "date";
 export const EMPTY_VALUE = "(empty)";
 
 export const splitList = (raw: string) => raw.split("|").filter(Boolean);
@@ -22,6 +24,7 @@ export function describeFilter(kind: FilterKind, raw: string): string {
     return v.length > 3 ? `${v.slice(0, 3).join(", ")} +${v.length - 3}` : v.join(", ");
   }
   if (kind === "text") return `“${raw}”`;
+  if (kind === "code" || kind === "basket") return raw;
   const [a, b] = splitRange(raw);
   return a && b ? `${a} – ${b}` : a ? `from ${a}` : `up to ${b}`;
 }
@@ -33,7 +36,7 @@ export function passes(kind: FilterKind, raw: string, value: string | number | n
     const set = new Set(splitList(raw));
     return empty ? set.has(EMPTY_VALUE) : set.has(String(value));
   }
-  if (kind === "text") return !empty && String(value).toLowerCase().includes(raw.toLowerCase());
+  if (kind === "text" || kind === "code" || kind === "basket") return !empty && String(value).toLowerCase().includes(raw.toLowerCase());
   if (empty) return false;
   const [a, b] = splitRange(raw);
   const cmp = (x: string | number, y: string) => (kind === "range" ? Number(x) - Number(y) : String(x).localeCompare(y));

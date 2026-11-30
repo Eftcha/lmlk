@@ -82,7 +82,7 @@ function FilterForm({ label, kind, value, loadValues, onApply, onDone }: NonNull
         )}
       </div>
       {kind === "list" ? <ListFilter value={value} loadValues={loadValues} apply={apply} />
-        : kind === "text" ? <TextFilter value={value} apply={apply} />
+        : kind === "text" || kind === "code" || kind === "basket" ? <TextFilter kind={kind} value={value} apply={apply} />
         : <RangeFilter kind={kind} value={value} apply={apply} />}
     </div>
   );
@@ -134,12 +134,22 @@ function ListFilter({ value, loadValues, apply }: { value: string | null; loadVa
   );
 }
 
-function TextFilter({ value, apply }: { value: string | null; apply: (v: string | null) => void }) {
+const HINT: Partial<Record<FilterKind, [string, string]>> = {
+  text: ["Contains…", ""],
+  code: ["L411, L412", "One or more numbers, separated by commas (or 14/W1/L411). Season and area filters narrow them."],
+  basket: ["52532, 52540..52560", "One or more basket numbers, separated by commas, or a range with .."],
+};
+
+function TextFilter({ kind, value, apply }: { kind: FilterKind; value: string | null; apply: (v: string | null) => void }) {
   const [text, setText] = useState(value ?? "");
+  const [placeholder, help] = HINT[kind] ?? HINT.text!;
   return (
-    <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); apply(text.trim() || null); }}>
-      <input className={input} autoFocus placeholder="Contains…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Contains" />
-      <Button size="sm" type="submit">Filter</Button>
+    <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); apply(text.trim() || null); }}>
+      <div className="flex gap-1.5">
+        <input className={input} autoFocus placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} aria-label={placeholder} />
+        <Button size="sm" type="submit">Filter</Button>
+      </div>
+      {help && <p className="text-xs text-muted-foreground">{help}</p>}
     </form>
   );
 }

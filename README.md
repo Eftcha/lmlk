@@ -114,7 +114,9 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
   shows them before typing (src/components/recent.tsx). The menu brings each list back as it was left (filters,
   sort, page); "Clear all" starts afresh.
 - Column headers (every table): click for A → Z / Z → A and a filter that fits the column: tick values (with counts,
-  as in Excel), "contains" for codes and long text, or from–to for levels, counts and dates. On the list pages the
+  as in Excel), locus / feature numbers as in FileMaker ("L411, L412", "14/W1/L411"), basket numbers ("52532, 52540..52560"),
+  "contains" for long text, or from–to for levels, counts and dates. Filters on several columns combine (e.g. W1 + L411 +
+  Pottery + status +), and previous / next on a record opened from that list stays within it. On the list pages the
   filter is in the address (`f.period=LB|LB III`, `f.level=330..340`, `f.opened=2014-08-01..`, see src/lib/col-filters.ts),
   shown as a chip, kept when paging and searching; the lists are described once in `LISTS` in src/lib/data.ts.
   Tables inside a record filter in the browser ("Showing 4 of 6 · Clear filter"). The open tab is kept, and the list name links

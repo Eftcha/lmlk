@@ -85,7 +85,41 @@ export type ListName = "loci" | "features" | "baskets" | "objects" | "types" | "
  *   range  numbers, either side optional                  f.level=330..340.5
  *   date   dates, either side optional                    f.opened=2014-08-01..2014-08-31
  */
-type ColSpec = { expr: string; kind: FilterKind };
+type ColSpec = { expr: string; kind: FilterKind; alias?: string };
+
+/**
+ * Locus / feature numbers as typed in FileMaker: "L411", "411", "L. 411", "14/W1/L411", several separated by
+ * commas. A bare number is that locus in every season and area the list still shows (season / area filters
+ * narrow it). Anything else is matched as part of the code.
+ */
+function codeWhere(alias: string, letter: "L" | "F", raw: string): [string, unknown[]] {
+  const noCol = letter === "L" ? "locus_no" : "feature_no";
+  const ors: string[] = [], args: unknown[] = [];
+  for (const token of raw.split(/[,;]+/).map((t) => t.trim()).filter(Boolean)) {
+    const m = token.match(new RegExp(`^(?:AZK\\s*/\\s*)?(?:(\\d{2})\\s*/\\s*)?(?:([A-Z]\\d{0,2})\\s*/\\s*)?${letter}?\\s*\\.?\\s*(\\d{1,3})$`, "i"));
+    if (m) {
+      const parts = [`${alias}.${noCol} = ?`]; args.push(Number(m[3]));
+      if (m[1]) { parts.push(`${alias}.season_code = ?`); args.push(Number(m[1])); }
+      if (m[2]) { parts.push(`${alias}.area_code = ?`); args.push(m[2].toUpperCase()); }
+      ors.push(`(${parts.join(" AND ")})`);
+    } else {
+      ors.push(`${alias}.code LIKE ?`); args.push(like(token));
+    }
+  }
+  return [ors.join(" OR "), args];
+}
+
+/** Basket numbers: "52532", "52532, 52533", "52530..52560" (also "52530-52560"). */
+function basketWhere(expr: string, raw: string): [string, unknown[]] {
+  const ors: string[] = [], args: unknown[] = [];
+  for (const token of raw.split(/[,;]+/).map((t) => t.trim()).filter(Boolean)) {
+    const range = token.match(/^(\d{4,6})\s*(?:\.\.\.?|-|–)\s*(\d{4,6})$/);
+    if (range) { ors.push(`(${expr} + 0 BETWEEN ? AND ?)`); args.push(Number(range[1]), Number(range[2])); }
+    else if (/^\d{4,6}(\.\d{1,2})?$/.test(token)) { ors.push(`${expr} = ?`); args.push(token); }
+    else { ors.push(`${expr} LIKE ?`); args.push(like(token)); }
+  }
+  return [ors.join(" OR "), args];
+}
 
 type ListDef = {
   select: string;
@@ -115,7 +149,7 @@ const LISTS: Record<ListName, ListDef> = {
     sort: { locus: LOCUS_CODE, square: [["l.square", "t"]], type: [["l.locus_type", "t"]], phase: [["l.phase", "t"]], period: [["l.period", "t"]],
       opened: [["l.date_open", "n"]], status: [["l.status", "t"]], baskets: [[BASKETS_OF, "r"]] },
     fallback: "l.season_code DESC, l.area_code, l.locus_no",
-    cols: { locus: { expr: "l.code", kind: "text" }, square: { expr: "l.square", kind: "list" }, type: { expr: "l.locus_type", kind: "list" },
+    cols: { locus: { expr: "l.code", kind: "code", alias: "l" }, square: { expr: "l.square", kind: "list" }, type: { expr: "l.locus_type", kind: "list" },
       phase: { expr: "l.phase", kind: "list" }, period: { expr: "l.period", kind: "list" }, opened: { expr: "l.date_open", kind: "date" },
       baskets: { expr: BASKETS_OF, kind: "range" }, status: { expr: "l.status", kind: "list" }, description: { expr: "l.description", kind: "text" } },
     id: "l.id",
@@ -130,8 +164,8 @@ const LISTS: Record<ListName, ListDef> = {
     sort: { feature: [["f.season_code", "n"], ["f.area_code", "t"], ["f.feature_no", "n"], ["f.dup_no", "n"]], type: [["f.feature_type", "t"]],
       square: [["f.square", "t"]], phase: [["f.phase", "t"]], period: [["f.period", "t"]], dug_as: [["d.code", "t"]] },
     fallback: "f.season_code DESC, f.area_code, f.feature_no, f.dup_no",
-    cols: { feature: { expr: "f.code", kind: "text" }, type: { expr: "f.feature_type", kind: "list" }, square: { expr: "f.square", kind: "list" },
-      phase: { expr: "f.phase", kind: "list" }, period: { expr: "f.period", kind: "list" }, dug_as: { expr: "d.code", kind: "text" },
+    cols: { feature: { expr: "f.code", kind: "code", alias: "f" }, type: { expr: "f.feature_type", kind: "list" }, square: { expr: "f.square", kind: "list" },
+      phase: { expr: "f.phase", kind: "list" }, period: { expr: "f.period", kind: "list" }, dug_as: { expr: "d.code", kind: "code", alias: "d" },
       description: { expr: "f.description", kind: "text" } },
     id: "f.id",
     linkCols: "f.season_code, f.area_code, f.feature_no, f.dup_no, f.code",
@@ -147,9 +181,9 @@ const LISTS: Record<ListName, ListDef> = {
     sort: { basket: [["b.basket_no + 0", "n"], ["b.basket_no", "t"]], locus: LOCUS_CODE, date: [["b.basket_date", "n"]], content: [["b.content", "t"]],
       status: [["b.status", "t"]], from: [["b.from_level", "n"]], level: [["b.to_level", "n"]], parent: [["p.basket_no + 0", "n"]] },
     fallback: "b.season_code DESC, b.basket_no + 0, b.basket_no, b.dup_no",
-    cols: { basket: { expr: "b.basket_no", kind: "text" }, locus: { expr: "l.code", kind: "text" }, date: { expr: "b.basket_date", kind: "date" },
+    cols: { basket: { expr: "b.basket_no", kind: "basket" }, locus: { expr: "l.code", kind: "code", alias: "l" }, date: { expr: "b.basket_date", kind: "date" },
       content: { expr: "b.content", kind: "list" }, status: { expr: "b.status", kind: "list" }, from: { expr: "b.from_level", kind: "range" },
-      level: { expr: "b.to_level", kind: "range" }, readings: { expr: READINGS, kind: "text" }, parent: { expr: "p.basket_no", kind: "text" },
+      level: { expr: "b.to_level", kind: "range" }, readings: { expr: READINGS, kind: "text" }, parent: { expr: "p.basket_no", kind: "basket" },
       comment: { expr: "b.comment", kind: "text" } },
     id: "b.id",
     linkCols: "b.basket_no, b.dup_no",
@@ -164,7 +198,7 @@ const LISTS: Record<ListName, ListDef> = {
       material: [["o.material", "t"]], type: [["t.type_code", "t"]], period: [["o.period", "t"]], locus: LOCUS_CODE },
     fallback: "b.season_code DESC, o.object_no, o.dup_no",
     cols: { object: { expr: "o.object_no", kind: "text" }, name: { expr: "o.object_name", kind: "list" }, material: { expr: "o.material", kind: "list" },
-      type: { expr: "t.type_code", kind: "list" }, period: { expr: "o.period", kind: "list" }, locus: { expr: "l.code", kind: "text" },
+      type: { expr: "t.type_code", kind: "list" }, period: { expr: "o.period", kind: "list" }, locus: { expr: "l.code", kind: "code", alias: "l" },
       description: { expr: "o.description", kind: "text" } },
     id: "o.id",
     linkCols: "o.object_no, o.dup_no",
@@ -187,7 +221,7 @@ const LISTS: Record<ListName, ListDef> = {
     sort: { sample: [["b.basket_no + 0", "n"]], locus: LOCUS_CODE, type: [["a.sample_type", "t"]], phase: [["l.phase", "t"]],
       period: [["l.period", "t"]], c14: [["a.c14_relevant", "n"]] },
     fallback: "b.basket_no",
-    cols: { sample: { expr: "b.basket_no", kind: "text" }, locus: { expr: "l.code", kind: "text" }, type: { expr: "a.sample_type", kind: "list" },
+    cols: { sample: { expr: "b.basket_no", kind: "basket" }, locus: { expr: "l.code", kind: "code", alias: "l" }, type: { expr: "a.sample_type", kind: "list" },
       phase: { expr: "l.phase", kind: "list" }, period: { expr: "l.period", kind: "list" },
       c14: { expr: "CASE WHEN a.c14_relevant THEN 'Yes' ELSE 'No' END", kind: "list" }, results: { expr: "a.c14_results", kind: "text" } },
     id: "a.id",
@@ -213,6 +247,12 @@ function colWhere(cols: Record<string, ColSpec>, f: Record<string, string> | und
       if (parts.length) out.push([parts.join(" OR "), real]);
     } else if (spec.kind === "text") {
       out.push([`${e} LIKE ?`, [like(raw)]]);
+    } else if (spec.kind === "code") {
+      const [c, a] = codeWhere(spec.alias!, e.startsWith(`${spec.alias}.code`) && spec.alias === "f" ? "F" : "L", raw);
+      if (c) out.push([c, a]);
+    } else if (spec.kind === "basket") {
+      const [c, a] = basketWhere(e, raw);
+      if (c) out.push([c, a]);
     } else {
       const [min, max] = raw.split("..");
       const ok = (v: string | undefined) => !!v && (spec.kind === "date" ? /^\d{4}-\d{2}-\d{2}$/.test(v) : Number.isFinite(Number(v)));
