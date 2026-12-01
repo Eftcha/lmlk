@@ -14,6 +14,10 @@ export type FieldDef = {
   bare?: boolean; // bare numbers are locus/feature references (stratigraphy fields)
   readOnly?: boolean;
   wide?: boolean;
+  /** Taken off every screen at the team's request; the data stays in the database. */
+  hidden?: boolean;
+  /** Not offered for new entries; shown only on records that already have a value. */
+  retired?: boolean;
 };
 
 export type EntityKey = "locus" | "feature" | "basket" | "object" | "pottery_type" | "archaeobotany";
@@ -34,7 +38,7 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
       f("activity", "Activity", "text", "Identification", { max: 20, suggest: true }),
       f("unit", "Unit", "text", "Identification", { max: 120, suggest: true }),
       f("complex", "Complex", "text", "Identification", { max: 120, suggest: true }),
-      f("context", "Context", "text", "Identification", { max: 190, suggest: true, refs: true }),
+      f("context", "Context", "text", "Identification", { max: 190, suggest: true, refs: true, hidden: true }),
       f("quality", "Quality", "text", "Identification", { max: 40, suggest: true }),
       f("short_description", "Short description", "text", "Description", { max: 500, wide: true }),
       f("description", "Description", "textarea", "Description", { refs: true, wide: true }),
@@ -49,13 +53,13 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
       f("date_close", "Date close", "date", "Levels and dates"),
       f("opening_level", "Opening level", "decimal", "Levels and dates"),
       f("closing_level", "Closing level", "decimal", "Levels and dates"),
-      f("levels_raw", "Levels as written", "text", "Levels and dates", { max: 190 }),
+      f("levels_raw", "Levels as written", "text", "Levels and dates", { max: 190, hidden: true }),
       f("period", "Period", "text", "Phasing", { max: 120, suggest: true }),
       f("stratum", "Stratum", "text", "Phasing", { max: 40 }),
       f("phase", "Phase", "text", "Phasing", { max: 120, suggest: true }),
       f("original_phase", "Original phase", "text", "Phasing", { readOnly: true }),
       f("contemporary", "Contemporary", "text", "Phasing", { max: 190, refs: true, bare: true }),
-      f("relevant_for_report", "Relevant for report", "bool", "Phasing"),
+      f("relevant_for_report", "Relevant for report", "bool", "Phasing", { hidden: true }),
       f("has_pottery", "Pottery", "bool", "Finds and report"),
       f("has_faunal", "Faunal", "bool", "Finds and report"),
       f("other_finds", "Other finds", "text", "Finds and report", { max: 500 }),
@@ -109,8 +113,8 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
       f("general_quantity", "General quantity", "int", "Basket"),
       f("from_level", "From level", "decimal", "Levels and position"),
       f("to_level", "Level", "decimal", "Levels and position"),
-      f("easting", "Easting (ITM)", "decimal", "Levels and position"),
-      f("northing", "Northing (ITM)", "decimal", "Levels and position"),
+      f("easting", "Easting (ITM)", "decimal", "Levels and position", { retired: true }),
+      f("northing", "Northing (ITM)", "decimal", "Levels and position", { retired: true }),
       f("comment", "Comment", "textarea", "Comment", { refs: true, wide: true }),
     ],
   },
@@ -181,8 +185,16 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
   },
 };
 
+/** The record's fields by section, as shown on its page (hidden fields left out). */
 export function sections(def: EntityDef): [string, FieldDef[]][] {
   const out = new Map<string, FieldDef[]>();
-  for (const fd of def.fields) out.set(fd.section, [...(out.get(fd.section) ?? []), fd]);
+  for (const fd of def.fields.filter((f) => !f.hidden)) out.set(fd.section, [...(out.get(fd.section) ?? []), fd]);
   return [...out.entries()];
+}
+
+/** The fields offered in a form: no hidden ones, and retired ones only where the record already has a value. */
+export function formSections(def: EntityDef, values: Record<string, string> = {}, { withReadOnly = true } = {}): [string, FieldDef[]][] {
+  return sections(def)
+    .map(([name, fs]) => [name, fs.filter((f) => (!f.retired || !!values[f.col]) && (withReadOnly || !f.readOnly))] as [string, FieldDef[]])
+    .filter(([, fs]) => fs.length > 0);
 }

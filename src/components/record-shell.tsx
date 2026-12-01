@@ -21,6 +21,8 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
   facts: [string, ReactNode][]; photos: PhotoItem[]; tabs: RecordTab[];
 }) {
   const shownFacts = facts.filter(([, v]) => v !== null && v !== undefined && v !== "");
+  // No images: no Images tab (photos are added in FileMaker for now; there is no upload yet).
+  const shownTabs = photos.length ? tabs : tabs.filter((t) => t.key !== "images");
   return (
     <RecordEditProvider entity={entity} id={id} version={version}>
       <Suspense fallback={null}><RecentTracker kind={entity} label={typeof title === "string" ? title : undefined} /></Suspense>
@@ -39,9 +41,8 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
           </div>
         </header>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <RecordTabs tabs={tabs.map(({ key, label, count }) => ({ key, label, count }))} panels={Object.fromEntries(tabs.map((t) => [t.key, t.content]))} />
-          <aside className="order-first space-y-4 lg:order-none lg:sticky lg:top-36">
+        <RecordTabs tabs={shownTabs.map(({ key, label, count, wide }) => ({ key, label, count, wide }))} panels={Object.fromEntries(shownTabs.map((t) => [t.key, t.content]))} aside={
+          <aside className="space-y-4 lg:sticky lg:top-36">
             {shownFacts.length > 0 && (
               <section className="rounded-xl border bg-card p-4 shadow-xs">
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Summary</h2>
@@ -62,7 +63,7 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
               </section>
             )}
           </aside>
-        </div>
+        } />
       </div>
     </RecordEditProvider>
   );

@@ -8,7 +8,7 @@ import { suggestions } from "@/lib/data";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
+import { ENTITIES, formSections, type EntityKey } from "@/lib/entities";
 import { isUuid } from "@/lib/ids";
 import { detailHref } from "@/lib/urls";
 
@@ -46,7 +46,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/edit/[entity]/[id
       <PageHeader kicker={<Link href={back} className="hover:underline">← Back without saving</Link>} title={def.key === "archaeobotany" ? "Edit archaeobotany sample" : `Edit ${def.label.toLowerCase()} ${String(row[TITLE_COLS[def.key]])}`}>
         <span className="text-muted-foreground">Number, season and area are fixed. Every change is kept in the record&apos;s change history.</span>
       </PageHeader>
-      <EditForm entity={def.key} id={id} version={Number(row.row_version)} sections={sections(def)} initial={initial} suggestions={sug} cancelHref={back} />
+      <EditForm entity={def.key} id={id} version={Number(row.row_version)} sections={formSections(def, initial)} initial={initial} suggestions={sug} cancelHref={back} />
     </div>
   );
 }

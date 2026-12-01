@@ -31,6 +31,14 @@ const identity = (href: string) => {
   return dup ? `${path}?dup=${dup}` : path;
 };
 
+/** A record that was deleted: no longer offered as "recently viewed" or by the menu. */
+export function forgetRecent(path: string) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(readRecent().filter((i) => i.href.split("?")[0] !== path)));
+    window.dispatchEvent(new Event(EVENT));
+  } catch { /* ignore */ }
+}
+
 /** On a record page: remembers it, by the name it is given (or its heading, once that has arrived). */
 export function RecentTracker({ kind, label }: { kind: EntityKey; label?: string }) {
   const path = usePathname();

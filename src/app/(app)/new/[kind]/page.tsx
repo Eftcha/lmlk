@@ -8,6 +8,7 @@ import { NotFound } from "@/components/record";
 import { A, PageHeader, Skeleton, btn } from "@/components/app-ui";
 import { seasonsAndAreas, suggestions } from "@/lib/data";
 import { db } from "@/lib/db";
+import { ENTITIES, formSections } from "@/lib/entities";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { fmtNum } from "@/lib/format";
@@ -25,6 +26,13 @@ export default function Page({ params, searchParams }: PageProps<"/new/[kind]">)
 }
 
 type Row = RowDataPacket & Record<string, unknown>;
+
+/** The card's own fields, to fill in on the same screen, with the values already used offered as suggestions. */
+async function cardFields(entity: "locus" | "feature" | "basket") {
+  const def = ENTITIES[entity];
+  const [sug] = await Promise.all([suggestions(def.table, def.fields.filter((f) => f.suggest && !f.hidden).map((f) => f.col))]);
+  return { sections: formSections(def, {}, { withReadOnly: false }), suggestions: sug };
+}
 const one = async (sql: string, args: unknown[]) => ((await db().query<Row[]>(sql, args))[0][0] as Row | undefined);
 const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
 
@@ -48,9 +56,9 @@ async function New({ params, searchParams }: { params: Promise<{ kind: string }>
     const cur = await currentSeason();
     const season = Number(str(sp, "season") ?? fromLocus?.season_code ?? cur);
     const area = (str(sp, "area") ?? (fromLocus?.area_code as string) ?? "").toUpperCase();
-    const [{ seasons, areas }, sug, next] = await Promise.all([
+    const [{ seasons, areas }, card, next] = await Promise.all([
       seasonsAndAreas(),
-      suggestions(isLocus ? "locus" : "feature", [isLocus ? "locus_type" : "feature_type"]),
+      cardFields(isLocus ? "locus" : "feature"),
       area ? nextLocusOrFeatureNo(kind, season, area) : Promise.resolve(null),
     ]);
     const seasonOptions = [...new Set([String(cur + 1), ...seasons])].sort((a, b) => Number(b) - Number(a));
@@ -60,15 +68,10 @@ async function New({ params, searchParams }: { params: Promise<{ kind: string }>
       { name: "area", label: "Area", kind: "text", required: true, list: areas, help: "A new area code is added automatically." },
       { name: noField, label: isLocus ? "Locus number (1–499)" : "Feature number (500–999)", kind: "number", required: true,
         help: next?.lastUsed ? `Suggested: next after ${isLocus ? "L" : "F"}${next.lastUsed.no} (last used in ${area}, season ${next.lastUsed.season}).` : "No earlier number in this area; suggested start." },
-      { name: "square", label: "Square", kind: "text" },
-      { name: isLocus ? "locus_type" : "feature_type", label: "Type", kind: "text", list: sug[isLocus ? "locus_type" : "feature_type"] },
-      { name: isLocus ? "date_open" : "open_date", label: isLocus ? "Date open" : "Open date", kind: "date" },
-      ...(isLocus ? [{ name: "opening_level", label: "Opening level", kind: "number" } as CreateField] : []),
       ...(fromLocus ? [{ name: "dug_as_locus_id", label: "", kind: "hidden" } as CreateField] : []),
-      { name: "description", label: "Description", kind: "textarea" },
     ];
     return (
-      <div className="max-w-3xl space-y-4">
+      <div className="max-w-5xl space-y-4">
         <PageHeader kicker={<Link href={isLocus ? "/loci" : "/features"} className="hover:underline">{isLocus ? "Loci" : "Features"}</Link>} title={isLocus ? "New locus" : "New feature"}>
           {fromLocus ? <span className="text-muted-foreground">Dug as locus <A href={fromLocusHref}>{String(fromLocus.code)}</A></span> : null}
         </PageHeader>
@@ -91,6 +94,9 @@ async function New({ params, searchParams }: { params: Promise<{ kind: string }>
         <CreateForm
           action={isLocus ? createLocus : createFeature}
           fields={fields}
+          identityTitle={isLocus ? "Locus" : "Feature"}
+          sections={card.sections}
+          suggestions={card.suggestions}
           initial={{ season: String(season), area, [noField]: next?.suggested ? String(next.suggested) : "", square: (fromLocus?.square as string) ?? "",
             [isLocus ? "date_open" : "open_date"]: today, dug_as_locus_id: fromLocus ? String(fromLocus.id) : "" }}
           submitLabel={isLocus ? "Create locus" : "Create feature"}
@@ -113,28 +119,23 @@ async function New({ params, searchParams }: { params: Promise<{ kind: string }>
     }
     const season = (parent?.season_code ?? locus?.season_code) as number | null;
     const area = (parent?.area_code ?? locus?.area_code) as string | null;
-    const [next, sug] = await Promise.all([nextBasketNo(season, area), suggestions("basket", ["content"])]);
+    const [next, card] = await Promise.all([nextBasketNo(season, area, parent ? String(parent.basket_no) : undefined), cardFields("basket")]);
     const locusCode = String(parent?.locus_code ?? locus?.code ?? "");
     const backHref = parent ? href.basket(String(parent.basket_no), Number(parent.dup_no))
       : href.locus(Number(locus!.season_code), String(locus!.area_code), Number(locus!.locus_no));
     const fields: CreateField[] = [
       { name: parent ? "parent_id" : "locus_id", label: "", kind: "hidden" },
       { name: "basket_no", label: "Basket number", kind: "number", required: true,
-        help: next.lastUsed ? `Suggested: next free after ${next.lastUsed}, the highest in area ${area}'s block.` : "Type the number from the area's block." },
-      { name: "basket_date", label: "Date", kind: "date" },
-      { name: "content", label: "Content", kind: "text", list: sug.content },
-      { name: "square", label: "Square", kind: "text" },
-      { name: "from_level", label: "From level", kind: "number", help: parent ? "Copied from the parent basket." : undefined },
-      { name: "to_level", label: "Level", kind: "number", help: parent ? "Copied from the parent basket." : undefined },
-      { name: "comment", label: "Comment", kind: "textarea" },
+        help: next.lastUsed ? `Suggested: the next free number after ${next.lastUsed}, the highest in area ${area}'s block.` : "Type the number from the area's block." },
     ];
     return (
-      <div className="max-w-3xl space-y-4">
+      <div className="max-w-5xl space-y-4">
         <PageHeader kicker={<Link href={backHref} className="hover:underline">← {parent ? `Basket ${String(parent.basket_no)}` : locusCode}</Link>}
           title={parent ? `New sub-basket of ${String(parent.basket_no)}` : `New basket in ${locusCode}`}>
           <span className="text-muted-foreground">Locus {locusCode} · season {String(season)} · area {String(area)}</span>
         </PageHeader>
         <CreateForm action={createBasket} fields={fields} submitLabel={parent ? "Create sub-basket" : "Create basket"} cancelHref={backHref}
+          identityTitle="Basket number" sections={card.sections} suggestions={card.suggestions}
           initial={{ parent_id: parent ? String(parent.id) : "", locus_id: locus ? String(locus.id) : "", basket_no: next.suggested ?? "",
             basket_date: today, content: "", square: String(parent?.square ?? locus?.square ?? ""),
             from_level: parent ? fmtNum(parent.from_level) : "", to_level: parent ? fmtNum(parent.to_level) : "" }} />

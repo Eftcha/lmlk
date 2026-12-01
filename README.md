@@ -154,7 +154,7 @@ are on the admin-only **System** page (account menu).
 - Locus, feature, basket and object numbers written inside text become links (docs/schema-design.md §5).
 - Editing: `/edit/<type>/<id>`, reached from the Edit button (shown only to roles that may edit).
   Each save records old and new values and who made them in `change_log`, and is refused if someone else saved the record first.
-  Season, area and record numbers, stratigraphic relations, elevations, pottery readings and joins are not editable yet.
+  Season, area and record numbers and object joins are not editable yet.
 
 ### Creating records (`/new/<type>`, by role)
 
@@ -169,7 +169,21 @@ are on the admin-only **System** page (account menu).
 | Types list | + New type | Pottery type code must be new |
 
 Every suggested number can be changed; the save refuses a number that is already used and links to that record.
-After creating, the full edit form opens. Choosing season 27 (the next one) adds the new season automatically.
+Loci, features and baskets are created on one screen, laid out like their card (number on top, then the card's sections);
+the new record's card opens after saving. A sub-basket gets the next free number of the area's block, never its parent's.
+
+### Editing what belongs to a record, and deleting
+
+- Pottery reading (basket), elevations (feature): **Edit** on the tab turns the table into rows to fill in (+ Add row, bin, Save).
+- Stratigraphy (locus, feature): add a relation (above, below, abuts…) to L412, F506, 13/W1/L412, or text such as "bulk";
+  × removes one. Relations recorded on other records that point here are shown beside them.
+- **Delete** (locus, feature, basket, object; roles that may create them): asks "Are you sure?", and refuses while
+  something still depends on the record (its baskets, objects, sub-baskets, relations recorded on others…). The whole
+  deleted row is kept in the change history. Every change above is in the record's History.
+- Fields taken off the screens at the team's request (data kept in the database): locus Context, Levels as written,
+  Relevant for report (`hidden` in src/lib/entities.ts). Basket Easting / Northing (ITM) are only shown where filled in (`retired`).
+- Tabs with wide tables (a locus's baskets and objects, a basket's sub-baskets and objects) use the full page width;
+  records without images have no Images tab. Choosing season 27 (the next one) adds the new season automatically.
 Results and the review list are described in [docs/schema-design.md §6a](docs/schema-design.md).
 
 ## Deploy on Railway (first time)

@@ -118,7 +118,7 @@ export function FieldGrid({ fields, row, links = {}, editable = false }: {
   fields: FieldDef[]; row: Record<string, unknown>; links?: Record<string, Segment[]>; editable?: boolean;
 }) {
   const filled = fields.filter((fd) => formatValue(fd, row[fd.col]) !== "");
-  const empty = editable ? fields.filter((fd) => !fd.readOnly && formatValue(fd, row[fd.col]) === "") : [];
+  const empty = editable ? fields.filter((fd) => !fd.readOnly && !fd.retired && formatValue(fd, row[fd.col]) === "") : [];
   if (!filled.length && !empty.length) return <Empty>Nothing recorded.</Empty>;
   return (
     <div className="space-y-4">

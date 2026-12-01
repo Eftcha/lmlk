@@ -77,7 +77,8 @@ export async function saveRecord(_prev: SaveState, form: FormData): Promise<Save
   const values: Record<string, string> = {};
   const fieldErrors: Record<string, string> = {};
   const parsed: Record<string, string | number | null> = {};
-  for (const fd of def.fields.filter((f) => !f.readOnly)) {
+  // Only the fields the form showed: hidden and retired ones keep their stored values.
+  for (const fd of def.fields.filter((f) => !f.readOnly && !f.hidden && form.has(f.col))) {
     const raw = String(form.get(fd.col) ?? "");
     values[fd.col] = raw;
     const p = parseField(fd, raw);
@@ -100,7 +101,7 @@ export type FieldSaveResult = { ok: true; version: number; changed: boolean } | 
 
 export async function saveField(entity: EntityKey, id: string, version: number, col: string, raw: string): Promise<FieldSaveResult> {
   const def = ENTITIES[entity];
-  const fd: FieldDef | undefined = def?.fields.find((f) => f.col === col && !f.readOnly);
+  const fd: FieldDef | undefined = def?.fields.find((f) => f.col === col && !f.readOnly && !f.hidden);
   if (!def || !fd || !isUuid(id)) return { ok: false, error: "Unknown field." };
   let user: User;
   try {

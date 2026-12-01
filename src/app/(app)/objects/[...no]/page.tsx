@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { A, Badge, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
+import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
 import { getObject, joinsOf, listNeighbors, objectNeighbors, photosFor } from "@/lib/data";
@@ -62,7 +63,10 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
         {o.period ? <Badge>{String(o.period)}</Badge> : null}
         <DupNotice dup={dup} copies={Number(o.copies)} what="Object" />
       </>}
-      actions={<EditButton entity="object" href={editHref("object", id)} />}
+      actions={<>
+        <EditButton entity="object" href={editHref("object", id)} />
+        {can(user.role, "create", "object") && <DeleteButton kind="object" id={id} name={`object ${objectNo}`} />}
+      </>}
       facts={[
         ["Basket", o.basket_no ? <A preview href={href.basket(String(o.basket_no), Number(o.basket_dup))}>{String(o.basket_no)}</A> : <span className="text-amber-700 dark:text-amber-400">not found</span>],
         ["Locus", o.locus_code ? <A preview href={hrefForCode(String(o.locus_code))}>{String(o.locus_code)}</A> : null],

@@ -3,6 +3,7 @@ import { Thumb } from "@/components/filter-bar";
 import { A, Badge, Empty, Section, Skeleton, sortNum, sortText, StatusBadge, Table } from "@/components/app-ui";
 import { EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections, Stratigraphy } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
+import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
 import { requireUser } from "@/lib/auth";
 import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, listNeighbors, objectsOfLocus, photosFor } from "@/lib/data";
@@ -64,6 +65,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
         <NewButton entity="basket" href={`/new/basket?locus=${id}`}>Basket</NewButton>
         <NewButton entity="feature" href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton>
         <EditButton entity="locus" href={editHref("locus", id)} />
+        {can(user.role, "create", "locus") && <DeleteButton kind="locus" id={id} name={`locus ${String(l.code).replace(/^AZK\//, "")}`} />}
       </>}
       facts={[
         ["Square", l.square as string],
@@ -76,9 +78,9 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
       photos={photos}
       tabs={[
         { key: "details", label: "Details", content: <RecordSections entity="locus" row={l} ctx={ctx} editable={can(user.role, "edit", "locus")} /> },
-        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="locus" id={id} /> },
+        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="locus" id={id} editable={can(user.role, "edit", "locus")} /> },
         {
-          key: "baskets", label: "Baskets", count: baskets.length, content: (
+          key: "baskets", label: "Baskets", count: baskets.length, wide: true, content: (
             <Section title="Baskets" aside={`${baskets.length}`}>
               <Table rows={baskets} rowKey={(b) => `${b.basket_no}#${b.dup_no}`} empty="No baskets." columns={[
                 { label: "Basket", sortValue: (b) => sortText(b.basket_no), cell: (b) => <A href={href.basket(String(b.basket_no), Number(b.dup_no))}>{String(b.basket_no)}</A> },
@@ -95,7 +97,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
           ),
         },
         {
-          key: "objects", label: "Objects", count: objects.length, content: (
+          key: "objects", label: "Objects", count: objects.length, wide: true, content: (
             <Section title="Objects" aside={`${objects.length}`}>
               {objects.length ? (
                 <Table rows={objects} rowKey={(o) => `${o.object_no}#${o.dup_no}`} columns={[

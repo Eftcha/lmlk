@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { saveRecord, type SaveState } from "@/app/actions";
 import type { FieldDef } from "@/lib/entities";
-import { STATUS_LABEL } from "@/lib/format";
+import { FieldSections } from "@/components/field-inputs";
 
 type Props = {
   entity: string;
@@ -15,9 +15,6 @@ type Props = {
   suggestions: Record<string, string[]>;
   cancelHref: string;
 };
-
-const input =
-  "w-full rounded-md border border-input bg-card px-2.5 py-1.5 text-sm focus:border-ring focus:outline-none";
 
 export function EditForm({ entity, id, version, sections, initial, suggestions, cancelHref }: Props) {
   const [state, action, pending] = useActionState<SaveState, FormData>(saveRecord, null);
@@ -48,62 +45,7 @@ export function EditForm({ entity, id, version, sections, initial, suggestions, 
         </p>
       )}
 
-      {sections.map(([name, fields]) => (
-        <section key={name} className="rounded-lg border border-border bg-card p-4">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{name}</h2>
-          <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-            {fields.map((fd) => {
-              const err = state?.fieldErrors?.[fd.col];
-              const wide = fd.wide || fd.type === "textarea";
-              const v = values[fd.col] ?? "";
-              const common = { id: fd.col, name: fd.col, defaultValue: v, "aria-invalid": err ? true : undefined, className: `${input} ${err ? "border-red-500" : ""}` };
-              return (
-                <div key={fd.col} className={wide ? "sm:col-span-2 lg:col-span-3" : ""}>
-                  <label htmlFor={fd.col} className="mb-1 block text-xs text-muted-foreground">{fd.label}</label>
-                  {fd.readOnly ? (
-                    <div className="py-1.5 text-sm text-muted-foreground">{v || "—"}</div>
-                  ) : fd.type === "textarea" ? (
-                    <textarea {...common} rows={Math.min(14, Math.max(3, Math.ceil(v.length / 90) + v.split("\n").length))} />
-                  ) : fd.type === "bool" ? (
-                    <select {...common}>
-                      <option value="">—</option>
-                      <option value="1">Yes</option>
-                      <option value="0">No</option>
-                    </select>
-                  ) : fd.type === "status" ? (
-                    <select {...common}>
-                      <option value="">—</option>
-                      {Object.entries(STATUS_LABEL).map(([k, label]) => (
-                        <option key={k} value={k}>{k}  {label}</option>
-                      ))}
-                      {v && !STATUS_LABEL[v] && <option value={v}>{v} (as entered in FileMaker)</option>}
-                    </select>
-                  ) : fd.type === "date" ? (
-                    <input type="date" {...common} />
-                  ) : (
-                    <>
-                      <input
-                        type="text"
-                        inputMode={fd.type === "decimal" ? "decimal" : fd.type === "int" ? "numeric" : undefined}
-                        maxLength={fd.max}
-                        list={suggestions[fd.col]?.length ? `${fd.col}-list` : undefined}
-                        autoComplete="off"
-                        {...common}
-                      />
-                      {suggestions[fd.col]?.length ? (
-                        <datalist id={`${fd.col}-list`}>
-                          {suggestions[fd.col].map((s) => <option key={s} value={s} />)}
-                        </datalist>
-                      ) : null}
-                    </>
-                  )}
-                  {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      <FieldSections sections={sections} values={values} errors={state?.fieldErrors} suggestions={suggestions} />
 
       <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur/90">
         <button disabled={pending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/85 disabled:opacity-50 pointer-coarse:py-3">

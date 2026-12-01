@@ -3,10 +3,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type TabDef = { key: string; label: string; count?: number };
+/** `wide`: the tab holds a wide table; while it is open it gets the full width (the side column steps aside). */
+export type TabDef = { key: string; label: string; count?: number; wide?: boolean };
 
 /** Tabs for a record page. The open tab is kept in the address (#baskets), so links and Back work. */
-export function RecordTabs({ tabs, panels }: { tabs: TabDef[]; panels: Record<string, ReactNode> }) {
+export function RecordTabs({ tabs, panels, aside }: { tabs: TabDef[]; panels: Record<string, ReactNode>; aside?: ReactNode }) {
   const [active, setActive] = useState(tabs[0]?.key);
   useEffect(() => {
     const fromHash = () => {
@@ -21,7 +22,9 @@ export function RecordTabs({ tabs, panels }: { tabs: TabDef[]; panels: Record<st
     setActive(key);
     history.replaceState(null, "", key === tabs[0].key ? location.pathname + location.search : `#${key}`);
   };
+  const wide = !!tabs.find((t) => t.key === active)?.wide;
   return (
+    <div className={cn("grid items-start gap-6", !wide && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
     <div className="min-w-0">
       <div role="tablist" aria-label="Record sections" className="-mx-4 mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
         {tabs.map((t) => {
@@ -53,6 +56,8 @@ export function RecordTabs({ tabs, panels }: { tabs: TabDef[]; panels: Record<st
           {panels[t.key]}
         </div>
       ))}
+    </div>
+    {aside && <div className={cn("order-first lg:order-none", wide && "lg:hidden")}>{aside}</div>}
     </div>
   );
 }

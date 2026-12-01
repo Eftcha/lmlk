@@ -3,9 +3,12 @@ import { Thumb } from "@/components/filter-bar";
 import { A, Badge, Empty, Section, Skeleton, sortNum, sortText, StatusBadge, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
+import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
+import { RowsEditor } from "@/components/rows-editor";
+import { saveReadings } from "@/app/child-actions";
 import { requireUser } from "@/lib/auth";
-import { basketNeighbors, botanyOfBasket, getBasket, listNeighbors, objectsOfBasket, photosFor, readingsOf, subBaskets } from "@/lib/data";
+import { basketNeighbors, botanyOfBasket, getBasket, listNeighbors, objectsOfBasket, photosFor, readingPeriods, readingsOf, subBaskets } from "@/lib/data";
 import { fmtDate, fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
@@ -31,8 +34,8 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
   const id = String(b.id);
   // Previous / next: along the baskets list it was opened from, otherwise along the baskets of its locus.
   const list = readList("baskets", sp);
-  const [readings, subs, objects, botany, photos, nb] = await Promise.all([readingsOf(id), subBaskets(id), objectsOfBasket(id), botanyOfBasket(id), photosFor("basket", id),
-    list ? listNeighbors("baskets", list.params, id) : b.locus_id ? basketNeighbors(String(b.locus_id), id) : null]);
+  const [readings, subs, objects, botany, photos, nb, periods] = await Promise.all([readingsOf(id), subBaskets(id), objectsOfBasket(id), botanyOfBasket(id), photosFor("basket", id),
+    list ? listNeighbors("baskets", list.params, id) : b.locus_id ? basketNeighbors(String(b.locus_id), id) : null, readingPeriods()]);
   const nbLink = (r: Record<string, unknown> | null) => {
     if (!r) return null;
     const url = href.basket(String(r.basket_no), Number(r.dup_no));
@@ -67,6 +70,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         <NewButton entity="object" href={`/new/object?basket=${id}`}>Object</NewButton>
         <NewButton entity="archaeobotany" href={`/new/sample?basket=${id}`}>Botany sample</NewButton>
         <EditButton entity="basket" href={editHref("basket", id)} />
+        {can(user.role, "create", "basket") && <DeleteButton kind="basket" id={id} name={`basket ${no}`} />}
       </>}
       facts={[
         ["Locus", b.locus_code ? <A preview href={locusHref}>{String(b.locus_code)}</A> : <span className="text-amber-700 dark:text-amber-400">not linked ({String(b.legacy_locus_text ?? "empty")})</span>],
@@ -85,16 +89,24 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         {
           key: "pottery", label: "Pottery reading", count: readings.length, content: (
             <Section title="Pottery reading" aside={b.general_quantity != null ? `General quantity ${String(b.general_quantity)}` : undefined}>
-              <Table rows={readings} rowKey={(r) => String(r.seq)} empty="No pottery reading." columns={[
-                { label: "#", sortValue: (r) => sortNum(r.seq), cell: (r) => String(r.seq), className: "w-8 text-muted-foreground" },
-                { label: "Period", sortValue: (r) => sortText(r.period), cell: (r) => r.period as string },
-                { label: "Quantity", sortValue: (r) => sortNum(r.quantity), cell: (r) => (r.quantity == null ? "" : String(r.quantity)), className: "tabular-nums" },
-              ]} />
+              <RowsEditor canEdit={can(user.role, "edit", "basket")} save={saveReadings.bind(null, id)} addLabel="Add period"
+                emptyRow={{ period: "", quantity: "" }}
+                rows={readings.map((r) => ({ period: String(r.period ?? ""), quantity: r.quantity == null ? "" : String(r.quantity) }))}
+                columns={[
+                  { key: "period", label: "Period", list: periods, placeholder: "LB, IA II…" },
+                  { key: "quantity", label: "Quantity", numeric: true, placeholder: "0", className: "w-28" },
+                ]}>
+                <Table rows={readings} rowKey={(r) => String(r.seq)} empty="No pottery reading." columns={[
+                  { label: "#", sortValue: (r) => sortNum(r.seq), cell: (r) => String(r.seq), className: "w-8 text-muted-foreground" },
+                  { label: "Period", sortValue: (r) => sortText(r.period), cell: (r) => r.period as string },
+                  { label: "Quantity", sortValue: (r) => sortNum(r.quantity), cell: (r) => (r.quantity == null ? "" : String(r.quantity)), className: "tabular-nums" },
+                ]} />
+              </RowsEditor>
             </Section>
           ),
         },
         ...(subs.length ? [{
-          key: "sub-baskets", label: "Sub-baskets", count: subs.length, content: (
+          key: "sub-baskets", label: "Sub-baskets", count: subs.length, wide: true, content: (
             <Section title="Sub-baskets">
               <Table rows={subs} rowKey={(s) => `${s.basket_no}#${s.dup_no}`} columns={[
                 { label: "Basket", sortValue: (s) => sortText(s.basket_no), cell: (s) => <A href={href.basket(String(s.basket_no), Number(s.dup_no))}>{String(s.basket_no)}</A> },
@@ -108,7 +120,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
           ),
         }] : []),
         {
-          key: "objects", label: "Objects", count: objects.length, content: (
+          key: "objects", label: "Objects", count: objects.length, wide: true, content: (
             <Section title="Objects">
               {objects.length ? (
                 <Table rows={objects} rowKey={(o) => `${o.object_no}#${o.dup_no}`} columns={[

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import type { CreateState } from "@/app/create-actions";
+import { FieldSections } from "@/components/field-inputs";
+import type { FieldDef } from "@/lib/entities";
 
 export type CreateField = {
   name: string;
@@ -25,12 +27,17 @@ type Props = {
   cancelHref: string;
   /** Objects: picking a material series fills in the next free serial number. */
   serials?: { used: number[]; series: readonly Series[] };
+  /** The rest of the record, in the sections of its card, filled in on the same screen. */
+  sections?: [string, FieldDef[]][];
+  suggestions?: Record<string, string[]>;
+  /** Heading of the identifying fields (number, season, area…). */
+  identityTitle?: string;
 };
 
 const input =
   "w-full rounded-md border border-input bg-card px-2.5 py-1.5 text-sm focus:border-ring focus:outline-none";
 
-export function CreateForm({ action, fields, initial, submitLabel, cancelHref, serials }: Props) {
+export function CreateForm({ action, fields, initial, submitLabel, cancelHref, serials, sections, suggestions, identityTitle }: Props) {
   const [state, formAction, pending] = useActionState<CreateState, FormData>(action, null);
   const values = state?.values ?? initial;
   const formRef = useRef<HTMLFormElement>(null);
@@ -63,7 +70,8 @@ export function CreateForm({ action, fields, initial, submitLabel, cancelHref, s
           {state.existing && <Link href={state.existing} className="font-medium underline">Open it</Link>}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-xl border border-border bg-card p-4 shadow-xs sm:grid-cols-2">
+        {identityTitle && <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:col-span-2">{identityTitle}</h2>}
         {fields.map((f) => {
           if (f.kind === "hidden") return <input key={f.name} type="hidden" name={f.name} value={values[f.name] ?? ""} />;
           const err = state?.fieldErrors?.[f.name];
@@ -101,7 +109,8 @@ export function CreateForm({ action, fields, initial, submitLabel, cancelHref, s
           );
         })}
       </div>
-      <div className="flex gap-2">
+      {sections && <FieldSections sections={sections} values={values} errors={state?.fieldErrors} suggestions={suggestions} />}
+      <div className={sections ? "sticky bottom-0 z-10 -mx-4 flex gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur" : "flex gap-2"}>
         <button disabled={pending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/85 disabled:opacity-50 pointer-coarse:py-3">
           {pending ? "Creating…" : submitLabel}
         </button>

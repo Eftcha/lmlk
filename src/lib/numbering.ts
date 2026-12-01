@@ -50,21 +50,30 @@ export async function nextLocusOrFeatureNo(kind: "locus" | "feature", season: nu
   return { suggested: n <= hi ? n : null, lastUsed };
 }
 
-/** Next basket number in the block of an area: after the highest number used there in the latest season. */
-export async function nextBasketNo(season: number | null, area: string | null) {
-  if (!area) return { suggested: null, lastUsed: null as string | null };
-  const [r] = await q(
-    `SELECT MAX(basket_no + 0) mx FROM basket WHERE area_code = ? AND basket_no REGEXP '^[0-9]+$'
-        AND season_code = (SELECT MAX(season_code) FROM basket WHERE area_code = ? AND season_code <= ?)`,
-    [area, area, season ?? 99]);
-  if (!r?.mx) return { suggested: null, lastUsed: null };
-  let n = Number(r.mx) + 1;
+/**
+ * Next basket number in the block of an area: the next free number after the highest one used there in the
+ * latest season. For a sub-basket, never the parent's own number (or anything at or below it): sub-baskets
+ * get their own number, as in FileMaker (e.g. 86231 -> 86232).
+ */
+export async function nextBasketNo(season: number | null, area: string | null, parentNo?: string) {
+  let lastUsed: string | null = null;
+  let n: number | null = null;
+  if (area) {
+    const [r] = await q(
+      `SELECT MAX(basket_no + 0) mx FROM basket WHERE area_code = ? AND basket_no REGEXP '^[0-9]+$'
+          AND season_code = (SELECT MAX(season_code) FROM basket WHERE area_code = ? AND season_code <= ?)`,
+      [area, area, season ?? 99]);
+    if (r?.mx) { lastUsed = String(r.mx); n = Number(r.mx) + 1; }
+  }
+  const parent = parentNo && /^\d+$/.test(parentNo) ? Number(parentNo) : null;
+  if (parent !== null && (n === null || n <= parent)) n = parent + 1;
+  if (n === null) return { suggested: null, lastUsed };
   for (;;) {
     const [taken] = await q("SELECT 1 FROM basket WHERE basket_no = ? LIMIT 1", [String(n)]);
     if (!taken) break;
     n++;
   }
-  return { suggested: String(n), lastUsed: String(r.mx) };
+  return { suggested: String(n), lastUsed };
 }
 
 /** Serial numbers already used in a basket (to suggest the next free one per series). */

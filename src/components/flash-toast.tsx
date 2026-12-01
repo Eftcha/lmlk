@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
-const MESSAGES: Record<string, string> = { saved: "Saved", new: "Created — fill in the rest when you're ready" };
+const MESSAGES: Record<string, string> = { saved: "Saved", new: "Created", deleted: "Deleted" };
 
 /** Shows a short confirmation after a save (?saved=1) or create (?new=1), then cleans the address. */
 export function FlashToast() {

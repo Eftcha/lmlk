@@ -4,11 +4,13 @@ import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { ENTITIES, type EntityKey } from "@/lib/entities";
+import { parseField } from "@/lib/field-values";
 import { requirePermission } from "@/lib/auth";
 import type { Entity } from "@/lib/permissions";
 import { isUuid } from "@/lib/ids";
 import { FEATURE_RANGE, LOCUS_RANGE } from "@/lib/numbering";
-import { editHref, href } from "@/lib/urls";
+import { href } from "@/lib/urls";
 
 export type CreateState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string>; existing?: string } | null;
 
@@ -32,28 +34,31 @@ function area(form: FormData): string {
   if (!/^[A-Z]\d{0,2}$/.test(v)) throw new Invalid("area", "Area is a letter and up to two digits, e.g. A1");
   return v;
 }
-function date(form: FormData, k: string): string | null {
-  const v = s(form, k);
-  if (!v) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(Date.parse(v))) throw new Invalid(k, "Enter a valid date");
-  return v;
-}
-function level(form: FormData, k: string): string | null {
-  const v = s(form, k).replace(",", ".");
-  if (!v) return null;
-  if (!/^\d{1,4}(\.\d+)?$/.test(v)) throw new Invalid(k, "Enter an elevation, e.g. 338.76");
-  return Number(v).toFixed(3);
-}
-
 async function one(conn: PoolConnection, sql: string, args: unknown[]) {
   const [[r]] = await conn.query<RowDataPacket[]>(sql, args);
   return r as (RowDataPacket & Record<string, unknown>) | undefined;
 }
 
-/** Common frame: checks, one transaction, version stamp, "created" history entry, then open the edit form. */
+/**
+ * The rest of the record, typed on the same screen (the sections of its card): checked like an edit and
+ * written in the same transaction. Only fields the form showed are touched.
+ */
+async function writeSections(conn: PoolConnection, entity: EntityKey, id: string, form: FormData) {
+  const def = ENTITIES[entity];
+  const fields = def.fields.filter((f) => !f.readOnly && !f.hidden && form.has(f.col));
+  const values: unknown[] = [];
+  for (const fd of fields) {
+    const p = parseField(fd, String(form.get(fd.col) ?? ""));
+    if (!p.ok) throw new Invalid(fd.col, p.error);
+    values.push(p.value);
+  }
+  if (fields.length) await conn.query(`UPDATE \`${def.table}\` SET ${fields.map((f) => `\`${f.col}\` = ?`).join(", ")} WHERE id = ?`, [...values, id]);
+}
+
+/** Common frame: checks, one transaction, version stamp, "created" history entry, then open the new record. */
 const WITH_AUTHOR: Partial<Record<Entity, string>> = { locus: "locus", feature: "feature", basket: "basket", object: "find_object" };
 
-async function create(form: FormData, entity: Entity, build: (conn: PoolConnection, version: number) => Promise<{ id: string; summary: string }>): Promise<CreateState> {
+async function create(form: FormData, entity: Entity, build: (conn: PoolConnection, version: number) => Promise<{ id: string; summary: string; href: string }>): Promise<CreateState> {
   const values = Object.fromEntries([...form.entries()].filter(([k]) => !k.startsWith("$")).map(([k, v]) => [k, String(v)]));
   let user;
   try {
@@ -62,13 +67,14 @@ async function create(form: FormData, entity: Entity, build: (conn: PoolConnecti
     return { error: (e as Error).message, values };
   }
   const conn = await db().getConnection();
-  let id = "";
+  let id = "", target = "";
   try {
     await conn.beginTransaction();
     await conn.query("UPDATE sync_counter SET value = LAST_INSERT_ID(value + 1) WHERE id = 1");
     const [[{ v }]] = await conn.query<RowDataPacket[]>("SELECT LAST_INSERT_ID() v");
     const res = await build(conn, Number(v));
     id = res.id;
+    target = res.href;
     const table = WITH_AUTHOR[entity];
     if (table) await conn.query(`UPDATE ${table} SET created_by = ?, updated_by = ? WHERE id = ?`, [user.id, user.id, id]);
     await conn.query("INSERT INTO change_log (entity_type, entity_id, field_name, old_value, new_value, user_id) VALUES (?, ?, NULL, NULL, ?, ?)",
@@ -82,7 +88,7 @@ async function create(form: FormData, entity: Entity, build: (conn: PoolConnecti
   } finally {
     conn.release();
   }
-  redirect(`${editHref(entity, id)}?new=1`);
+  redirect(`${target}${target.includes("?") ? "&" : "?"}new=1`);
 }
 
 class Exists extends Error {
@@ -103,11 +109,9 @@ export async function createLocus(_p: CreateState, form: FormData): Promise<Crea
     }
     await ensureSeasonArea(conn, se, ar);
     const id = randomUUID();
-    await conn.query(
-      `INSERT INTO locus (id, season_code, area_code, locus_no, square, locus_type, date_open, opening_level, description, row_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, se, ar, no, opt(form, "square"), opt(form, "locus_type"), date(form, "date_open"), level(form, "opening_level"), opt(form, "description"), v]);
-    return { id, summary: `AZK/${se}/${ar}/L${no}` };
+    await conn.query("INSERT INTO locus (id, season_code, area_code, locus_no, row_version) VALUES (?, ?, ?, ?, ?)", [id, se, ar, no, v]);
+    await writeSections(conn, "locus", id, form);
+    return { id, summary: `AZK/${se}/${ar}/L${no}`, href: href.locus(se, ar, no) };
   });
 }
 
@@ -122,11 +126,10 @@ export async function createFeature(_p: CreateState, form: FormData): Promise<Cr
     if (dug && !(isUuid(dug) && (await one(conn, "SELECT 1 FROM locus WHERE id = ?", [dug])))) throw new Invalid("dug_as_locus_id", "Locus not found");
     await ensureSeasonArea(conn, se, ar);
     const id = randomUUID();
-    await conn.query(
-      `INSERT INTO feature (id, season_code, area_code, feature_no, dug_as_locus_id, square, feature_type, open_date, description, row_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, se, ar, no, dug || null, opt(form, "square"), opt(form, "feature_type"), date(form, "open_date"), opt(form, "description"), v]);
-    return { id, summary: `AZK/${se}/${ar}/F${no}` };
+    await conn.query("INSERT INTO feature (id, season_code, area_code, feature_no, dug_as_locus_id, row_version) VALUES (?, ?, ?, ?, ?, ?)",
+      [id, se, ar, no, dug || null, v]);
+    await writeSections(conn, "feature", id, form);
+    return { id, summary: `AZK/${se}/${ar}/F${no}`, href: href.feature(se, ar, no) };
   });
 }
 
@@ -155,14 +158,13 @@ export async function createBasket(_p: CreateState, form: FormData): Promise<Cre
         from_level: null, to_level: null, parent_basket_id: null };
     }
     const id = randomUUID();
+    // Square and levels start as the parent's / the locus's; what was typed on the screen then replaces them.
     await conn.query(
-      `INSERT INTO basket (id, basket_no, locus_id, parent_basket_id, season_code, area_code, square, basket_date, content,
-                           from_level, to_level, comment, row_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, no, base.locus_id, base.parent_basket_id, base.season_code, base.area_code, opt(form, "square") ?? base.square,
-        date(form, "basket_date"), opt(form, "content"), level(form, "from_level") ?? base.from_level,
-        level(form, "to_level") ?? base.to_level, opt(form, "comment"), v]);
-    return { id, summary: `basket ${no}${parentId ? " (sub-basket)" : ""}` };
+      `INSERT INTO basket (id, basket_no, locus_id, parent_basket_id, season_code, area_code, square, from_level, to_level, row_version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, no, base.locus_id, base.parent_basket_id, base.season_code, base.area_code, base.square, base.from_level, base.to_level, v]);
+    await writeSections(conn, "basket", id, form);
+    return { id, summary: `basket ${no}${parentId ? " (sub-basket)" : ""}`, href: href.basket(no) };
   });
 }
 
@@ -182,7 +184,7 @@ export async function createObject(_p: CreateState, form: FormData): Promise<Cre
       `INSERT INTO find_object (id, basket_id, serial_no, object_no, object_name, material, description, row_version)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, basketId, serial, objectNo, opt(form, "object_name"), opt(form, "material"), opt(form, "description"), v]);
-    return { id, summary: `object ${objectNo}` };
+    return { id, summary: `object ${objectNo}`, href: href.object(objectNo) };
   });
 }
 
@@ -197,7 +199,7 @@ export async function createSample(_p: CreateState, form: FormData): Promise<Cre
     await conn.query(
       "INSERT INTO archaeobotany_sample (id, basket_id, sample_type, c14_relevant, description, row_version) VALUES (?, ?, ?, ?, ?, ?)",
       [id, basketId, opt(form, "sample_type"), c14 === "" ? null : Number(c14), opt(form, "description"), v]);
-    return { id, summary: `sample from basket ${b.basket_no}` };
+    return { id, summary: `sample from basket ${b.basket_no}`, href: href.botany(id) };
   });
 }
 
@@ -211,6 +213,6 @@ export async function createType(_p: CreateState, form: FormData): Promise<Creat
     await conn.query(
       "INSERT INTO pottery_type (id, type_code, vessel_class, period, description, row_version) VALUES (?, ?, ?, ?, ?, ?)",
       [id, code, opt(form, "vessel_class"), opt(form, "period"), opt(form, "description"), v]);
-    return { id, summary: `type ${code}` };
+    return { id, summary: `type ${code}`, href: href.type(code) };
   });
 }

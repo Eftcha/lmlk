@@ -7,6 +7,7 @@ import { can, type Entity } from "@/lib/permissions";
 import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
 import { linkTexts } from "@/lib/refs";
 import type { RefContext } from "@/lib/refs-parse";
+import { AddRelation, RemoveRelation } from "@/components/relation-editor";
 import { hrefForCode } from "@/lib/urls";
 
 type Row = Record<string, unknown>;
@@ -44,7 +45,7 @@ export function ImagesPanel({ photos }: { photos: PhotoItem[] }) {
   );
 }
 
-export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id: string }) {
+export async function Stratigraphy({ kind, id, editable = false }: { kind: "locus" | "feature"; id: string; editable?: boolean }) {
   const { own, incoming } = await relationsFor(kind, id);
   const group = <T extends Row>(rows: T[]) => {
     const m = new Map<string, T[]>();
@@ -54,7 +55,7 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
   return (
     <Section title="Stratigraphy">
       {!own.length && !incoming.length ? (
-        <Empty>No stratigraphic relations recorded.</Empty>
+        editable ? null : <Empty>No stratigraphic relations recorded.</Empty>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           <div>
@@ -67,14 +68,16 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
                     <dd className="flex flex-wrap gap-x-3 gap-y-1">
                       {rs.map((r, i) =>
                         r.target ? (
-                          <span key={i}>
+                          <span key={i} className="inline-flex items-center">
                             <A preview href={hrefForCode(String(r.target))}>{String(r.target).replace(/^AZK\//, "")}</A>
                             {r.is_uncertain ? "?" : ""}
                             {r.raw_text ? <span className="ml-1 text-xs text-muted-foreground" title="Written in FileMaker as">({String(r.raw_text)})</span> : null}
+                            {editable && <RemoveRelation kind={kind} relationId={String(r.id)} label={`${RELATION_LABEL[rel] ?? rel} ${String(r.target).replace(/^AZK\//, "")}`} />}
                           </span>
                         ) : (
-                          <span key={i} className="underline decoration-dotted decoration-muted-foreground/60" title="Could not be matched to a record">
-                            {String(r.raw_text)}
+                          <span key={i} className="inline-flex items-center">
+                            <span className="underline decoration-dotted decoration-muted-foreground/60" title="Not a locus or feature number (or not found)">{String(r.raw_text)}</span>
+                            {editable && <RemoveRelation kind={kind} relationId={String(r.id)} label={`${RELATION_LABEL[rel] ?? rel} ${String(r.raw_text)}`} />}
                           </span>
                         ),
                       )}
@@ -104,6 +107,11 @@ export async function Stratigraphy({ kind, id }: { kind: "locus" | "feature"; id
               </dl>
             )}
           </div>
+        </div>
+      )}
+      {editable && (
+        <div className={own.length || incoming.length ? "mt-4" : ""}>
+          <AddRelation kind={kind} id={id} options={Object.entries(RELATION_LABEL)} />
         </div>
       )}
     </Section>

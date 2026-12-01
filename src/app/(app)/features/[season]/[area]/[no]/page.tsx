@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import { A, Badge, RefText, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
 import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections, Stratigraphy } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
+import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
+import { RowsEditor } from "@/components/rows-editor";
+import { saveElevations } from "@/app/child-actions";
 import { requireUser } from "@/lib/auth";
 import { elevationsOf, getFeature, listNeighbors, photosFor } from "@/lib/data";
 import { fmtDate, fmtNum } from "@/lib/format";
@@ -58,7 +61,10 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
         <DupNotice dup={dup} copies={Number(f.copies)} what="Feature" />
         {f.dug_as_code ? <span className="text-muted-foreground">Dug as <A preview href={hrefForCode(String(f.dug_as_code))}>{String(f.dug_as_code)}</A></span> : null}
       </>}
-      actions={<EditButton entity="feature" href={editHref("feature", id)} />}
+      actions={<>
+        <EditButton entity="feature" href={editHref("feature", id)} />
+        {can(user.role, "create", "feature") && <DeleteButton kind="feature" id={id} name={`feature ${String(f.code).replace(/^AZK\//, "")}`} />}
+      </>}
       facts={[
         ["Square", f.square as string],
         ["Opened", fmtDate(f.open_date)],
@@ -73,15 +79,23 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
         {
           key: "elevations", label: "Elevations", count: elevations.length, content: (
             <Section title="Elevations">
-              <Table rows={elevations} rowKey={(e) => String(e.seq)} empty="No elevations recorded." columns={[
-                { label: "#", sortValue: (e) => sortNum(e.seq), cell: (e) => String(e.seq), className: "w-8 text-muted-foreground" },
-                { label: "Elevation", sortValue: (e) => sortNum(e.elevation), cell: (e) => fmtNum(e.elevation), className: "tabular-nums" },
-                { label: "Where it was taken", sortValue: (e) => sortText(e.point_description), cell: (e) => <RefText segments={pointLinks[String(e.seq)] ?? []} /> },
-              ]} />
+              <RowsEditor canEdit={can(user.role, "edit", "feature")} save={saveElevations.bind(null, id)} addLabel="Add elevation"
+                emptyRow={{ elevation: "", point: "" }}
+                rows={elevations.map((e) => ({ elevation: e.elevation == null ? "" : String(Number(e.elevation)), point: String(e.point_description ?? "") }))}
+                columns={[
+                  { key: "elevation", label: "Elevation", numeric: true, placeholder: "338.76", className: "w-32" },
+                  { key: "point", label: "Where it was taken", placeholder: "top of wall, NE corner…" },
+                ]}>
+                <Table rows={elevations} rowKey={(e) => String(e.seq)} empty="No elevations recorded." columns={[
+                  { label: "#", sortValue: (e) => sortNum(e.seq), cell: (e) => String(e.seq), className: "w-8 text-muted-foreground" },
+                  { label: "Elevation", sortValue: (e) => sortNum(e.elevation), cell: (e) => fmtNum(e.elevation), className: "tabular-nums" },
+                  { label: "Where it was taken", sortValue: (e) => sortText(e.point_description), cell: (e) => <RefText segments={pointLinks[String(e.seq)] ?? []} /> },
+                ]} />
+              </RowsEditor>
             </Section>
           ),
         },
-        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="feature" id={id} /> },
+        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="feature" id={id} editable={can(user.role, "edit", "feature")} /> },
         { key: "images", label: "Images", count: attached, content: <ImagesPanel photos={photos} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="feature" id={id} /></Section> },
       ]}

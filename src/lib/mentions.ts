@@ -69,7 +69,7 @@ export async function mentionsOf(targets: MentionTarget[], limit = 300): Promise
   const strict = new RegExp([...new Set(targets.map((t) => t.rx))].join("|"), "i");
   const strictBare = new RegExp([...new Set(targets.map((t) => t.rxBare))].join("|"), "i");
   const perSource = await Promise.all(SOURCES.map(async (src) => {
-    const fields = ENTITIES[src.entity].fields.filter((f) => f.refs);
+    const fields = ENTITIES[src.entity].fields.filter((f) => f.refs && !f.hidden);
     const cols = fields.map((f) => `x.\`${f.col}\``);
     const cond = cols.flatMap((c) => needles.map(() => `${c} LIKE ?`)).join(" OR ");
     const [found] = await db().query<RowDataPacket[]>(

@@ -402,7 +402,7 @@ export const RELATION_LABEL: Record<string, string> = {
 export async function relationsFor(kind: "locus" | "feature", id: string) {
   const target = `COALESCE(tl.code, tf.code)`;
   const own = await rows(
-    `SELECT r.relation, r.to_kind, ${target} target, r.raw_text, r.is_uncertain
+    `SELECT r.id, r.relation, r.to_kind, ${target} target, r.raw_text, r.is_uncertain
        FROM strat_relation r LEFT JOIN locus tl ON r.to_kind = 'locus' AND tl.id = r.to_id
        LEFT JOIN feature tf ON r.to_kind = 'feature' AND tf.id = r.to_id
       WHERE r.from_kind = ? AND r.from_id = ? AND r.deleted_at IS NULL ORDER BY r.relation, target`, [kind, id]);
@@ -436,6 +436,10 @@ export const botanyOfLocus = (locusId: string) =>
 
 export const elevationsOf = (featureId: string) =>
   rows("SELECT seq, elevation, point_description FROM feature_elevation WHERE feature_id = ? AND deleted_at IS NULL ORDER BY seq", [featureId]);
+
+/** Periods already used in pottery readings, most frequent first (offered while typing a reading). */
+export const readingPeriods = async () =>
+  (await rows("SELECT period v FROM basket_period_reading WHERE period IS NOT NULL AND period <> '' GROUP BY period ORDER BY COUNT(*) DESC LIMIT 200")).map((r) => String(r.v));
 
 export const readingsOf = (basketId: string) =>
   rows("SELECT seq, period, quantity FROM basket_period_reading WHERE basket_id = ? AND deleted_at IS NULL ORDER BY seq", [basketId]);
