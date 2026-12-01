@@ -174,14 +174,19 @@ the new record's card opens after saving. A sub-basket gets the next free number
 
 ### Editing what belongs to a record, and deleting
 
-- Pottery reading (basket), elevations (feature): **Edit** on the tab turns the table into rows to fill in (+ Add row, bin, Save).
+- Basket card: the pottery reading is on the Details tab (under the comment) and the basket's objects are listed under the
+  summary (with "+ Object"). The **Levels** tab holds the basket's levels: upper ("From level") and lower ("Level"),
+  several of each on a sloping surface, each with ITM coordinates and a note (table `basket_level`, migration 0005;
+  the FileMaker From level / Level / Easting / Northing were copied in). The summary shows the highest From level and the
+  lowest Level, with "×n" when several were measured; the lists sort and filter by the same two values.
+- Pottery reading (basket), levels (basket), elevations (feature): **Edit** turns the table into rows to fill in (+ Add row, bin, Save).
 - Stratigraphy (locus, feature): add a relation (above, below, abuts…) to L412, F506, 13/W1/L412, or text such as "bulk";
   × removes one. Relations recorded on other records that point here are shown beside them.
 - **Delete** (locus, feature, basket, object; roles that may create them): asks "Are you sure?", and refuses while
   something still depends on the record (its baskets, objects, sub-baskets, relations recorded on others…). The whole
   deleted row is kept in the change history. Every change above is in the record's History.
 - Fields taken off the screens at the team's request (data kept in the database): locus Context, Levels as written,
-  Relevant for report (`hidden` in src/lib/entities.ts). Basket Easting / Northing (ITM) are only shown where filled in (`retired`).
+  Relevant for report and the whole Finds and report section (`hidden` in src/lib/entities.ts).
 - Tabs with wide tables (a locus's baskets and objects, a basket's sub-baskets and objects) use the full page width;
   records without images have no Images tab. Choosing season 27 (the next one) adds the new season automatically.
 Results and the review list are described in [docs/schema-design.md §6a](docs/schema-design.md).

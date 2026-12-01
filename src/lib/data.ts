@@ -437,6 +437,10 @@ export const botanyOfLocus = (locusId: string) =>
 export const elevationsOf = (featureId: string) =>
   rows("SELECT seq, elevation, point_description FROM feature_elevation WHERE feature_id = ? AND deleted_at IS NULL ORDER BY seq", [featureId]);
 
+/** The levels of a basket (Levels tab), in the order entered. */
+export const basketLevelsOf = (basketId: string) =>
+  rows("SELECT seq, kind, level, easting, northing, note FROM basket_level WHERE basket_id = ? ORDER BY kind = 'to', seq", [basketId]);
+
 /** Periods already used in pottery readings, most frequent first (offered while typing a reading). */
 export const readingPeriods = async () =>
   (await rows("SELECT period v FROM basket_period_reading WHERE period IS NOT NULL AND period <> '' GROUP BY period ORDER BY COUNT(*) DESC LIMIT 200")).map((r) => String(r.v));

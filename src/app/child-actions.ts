@@ -67,6 +67,61 @@ export async function saveReadings(basketId: string, rows: Record<string, string
   return { ok: true };
 }
 
+// ------------------------------------------------------------------ levels (basket)
+/**
+ * The basket's levels: upper ("From level") and lower ("Level"), several of each on a sloping surface, each
+ * with its coordinates and a note. The basket's From level / Level become the highest upper level and the lowest
+ * lower level: what the summary and the lists show.
+ */
+export async function saveBasketLevels(basketId: string, rows: Record<string, string>[]): Promise<ChildResult> {
+  const user = await allowed("basket");
+  if (typeof user === "string") return { ok: false, error: user };
+  if (!isUuid(basketId)) return { ok: false, error: "Unknown basket." };
+  if (!Array.isArray(rows) || rows.length > 100) return { ok: false, error: "Too many rows." };
+  const num = (v: unknown) => String(v ?? "").trim().replace(",", ".");
+  type Clean = ["from" | "to", string | null, string | null, string | null, string | null];
+  const clean: Clean[] = [];
+  for (const [i, r] of rows.entries()) {
+    const kind = r.kind === "to" ? "to" : r.kind === "from" ? "from" : null;
+    const level = num(r.level), e = num(r.easting), n = num(r.northing), note = String(r.note ?? "").trim();
+    if (!level && !e && !n && !note) continue;
+    if (!kind) return { ok: false, error: `Row ${i + 1}: choose From level or Level.` };
+    if (level && !/^-?\d{1,4}(\.\d+)?$/.test(level)) return { ok: false, error: `Row ${i + 1}: enter a level, e.g. 338.76` };
+    for (const [v, what] of [[e, "easting"], [n, "northing"]] as const) {
+      if (v && !/^\d{5,8}(\.\d+)?$/.test(v)) return { ok: false, error: `Row ${i + 1}: the ${what} is an ITM coordinate, e.g. ${what === "easting" ? "194033.21" : "623137.76"}` };
+    }
+    if (note.length > 120) return { ok: false, error: `Row ${i + 1}: the note is at most 120 characters.` };
+    clean.push([kind, level ? Number(level).toFixed(3) : null, e ? Number(e).toFixed(3) : null, n ? Number(n).toFixed(3) : null, note || null]);
+  }
+  const text = (rs: unknown[][]) => rs.map(([k, l, e, n, note]) =>
+    [k === "to" ? "Level" : "From", l == null ? "?" : Number(l).toFixed(2), e != null || n != null ? `(${e ?? "?"} / ${n ?? "?"})` : "", note ? `${note}` : ""].filter(Boolean).join(" ")).join(", ");
+  const of = (k: "from" | "to") => clean.filter((c) => c[0] === k && c[1] !== null).map((c) => Number(c[1]));
+  const tops = of("from"), bottoms = of("to");
+  const conn = await db().getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[b]] = await conn.query<Row[]>("SELECT id FROM basket WHERE id = ? FOR UPDATE", [basketId]);
+    if (!b) throw new Error("This basket no longer exists.");
+    const [old] = await conn.query<Row[]>("SELECT kind, level, easting, northing, note FROM basket_level WHERE basket_id = ? ORDER BY kind = 'to', seq", [basketId]);
+    await conn.query("DELETE FROM basket_level WHERE basket_id = ?", [basketId]);
+    for (const [i, [kind, level, e, n, note]] of clean.entries()) {
+      await conn.query("INSERT INTO basket_level (id, basket_id, seq, kind, level, easting, northing, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [randomUUID(), basketId, i + 1, kind, level, e, n, note]);
+    }
+    await conn.query("UPDATE basket SET from_level = ?, to_level = ?, updated_by = ? WHERE id = ?",
+      [tops.length ? Math.max(...tops).toFixed(3) : null, bottoms.length ? Math.min(...bottoms).toFixed(3) : null, user.id, basketId]);
+    await logChange(conn, "basket", basketId, "levels", text(old.map((r) => [r.kind, r.level, r.easting, r.northing, r.note])), text(clean), user);
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    return { ok: false, error: e instanceof Error ? e.message : "Save failed." };
+  } finally {
+    conn.release();
+  }
+  refresh();
+  return { ok: true };
+}
+
 // ------------------------------------------------------------------ elevations (feature)
 export async function saveElevations(featureId: string, rows: Record<string, string>[]): Promise<ChildResult> {
   const user = await allowed("feature");

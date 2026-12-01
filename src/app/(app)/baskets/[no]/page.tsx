@@ -6,9 +6,9 @@ import { RecordPager } from "@/components/record-pager";
 import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
 import { RowsEditor } from "@/components/rows-editor";
-import { saveReadings } from "@/app/child-actions";
+import { saveBasketLevels, saveReadings } from "@/app/child-actions";
 import { requireUser } from "@/lib/auth";
-import { basketNeighbors, botanyOfBasket, getBasket, listNeighbors, objectsOfBasket, photosFor, readingPeriods, readingsOf, subBaskets } from "@/lib/data";
+import { basketLevelsOf, basketNeighbors, botanyOfBasket, getBasket, listNeighbors, objectsOfBasket, photosFor, readingPeriods, readingsOf, subBaskets } from "@/lib/data";
 import { fmtDate, fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
@@ -34,8 +34,38 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
   const id = String(b.id);
   // Previous / next: along the baskets list it was opened from, otherwise along the baskets of its locus.
   const list = readList("baskets", sp);
-  const [readings, subs, objects, botany, photos, nb, periods] = await Promise.all([readingsOf(id), subBaskets(id), objectsOfBasket(id), botanyOfBasket(id), photosFor("basket", id),
-    list ? listNeighbors("baskets", list.params, id) : b.locus_id ? basketNeighbors(String(b.locus_id), id) : null, readingPeriods()]);
+  const [readings, subs, objects, botany, photos, nb, periods, levels] = await Promise.all([readingsOf(id), subBaskets(id), objectsOfBasket(id), botanyOfBasket(id), photosFor("basket", id),
+    list ? listNeighbors("baskets", list.params, id) : b.locus_id ? basketNeighbors(String(b.locus_id), id) : null, readingPeriods(), basketLevelsOf(id)]);
+  const canEdit = can(user.role, "edit", "basket");
+  // Summary: From level = the highest upper level, Level = the lowest lower level (as in the lists); a small
+  // marker when several were measured (a sloping surface). Coordinates are on the Levels tab only.
+  const lv = (k: "from" | "to") => levels.filter((l) => l.kind === k && l.level != null).map((l) => Number(l.level));
+  const tops = lv("from"), bottoms = lv("to");
+  const levelFact = (vals: number[], pick: number | null, what: string) => (pick === null ? null : (
+    <span className="inline-flex items-center gap-1.5">
+      {fmtNum(pick)}
+      {vals.length > 1 && (
+        <a href="#levels" className="rounded-full bg-accent px-1.5 text-[11px] font-medium text-accent-foreground hover:underline"
+          title={`${vals.length} ${what} measured, from ${fmtNum(Math.min(...vals))} to ${fmtNum(Math.max(...vals))}`}>×{vals.length}</a>
+      )}
+    </span>
+  ));
+  const pottery = (
+    <Section title="Pottery reading" aside={b.general_quantity != null ? `General quantity ${String(b.general_quantity)}` : undefined}>
+      <RowsEditor canEdit={canEdit} save={saveReadings.bind(null, id)} addLabel="Add period"
+        emptyRow={{ period: "", quantity: "" }}
+        rows={readings.map((r) => ({ period: String(r.period ?? ""), quantity: r.quantity == null ? "" : String(r.quantity) }))}
+        columns={[
+          { key: "period", label: "Period", list: periods, placeholder: "LB, IA II…" },
+          { key: "quantity", label: "Quantity", numeric: true, placeholder: "0", className: "w-28" },
+        ]}>
+        <Table rows={readings} rowKey={(r) => String(r.seq)} empty="No pottery reading." columns={[
+          { label: "Period", sortValue: (r) => sortText(r.period), cell: (r) => r.period as string },
+          { label: "Quantity", sortValue: (r) => sortNum(r.quantity), cell: (r) => (r.quantity == null ? "" : String(r.quantity)), className: "tabular-nums" },
+        ]} />
+      </RowsEditor>
+    </Section>
+  );
   const nbLink = (r: Record<string, unknown> | null) => {
     if (!r) return null;
     const url = href.basket(String(r.basket_no), Number(r.dup_no));
@@ -79,29 +109,57 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         ["Sub-basket of", b.parent_no ? <A preview href={href.basket(String(b.parent_no), Number(b.parent_dup))}>{String(b.parent_no)}</A> : null],
         ["Date", fmtDate(b.basket_date)],
         ["Square", b.square as string],
-        ["From level", fmtNum(b.from_level)],
-        ["Level", fmtNum(b.to_level)],
+        ["From level", levelFact(tops, tops.length ? Math.max(...tops) : null, "upper levels")],
+        ["Level", levelFact(bottoms, bottoms.length ? Math.min(...bottoms) : null, "lower levels")],
         ["General quantity", b.general_quantity == null ? null : String(b.general_quantity)],
       ]}
       photos={photos}
+      asideExtra={
+        <section className="rounded-xl border bg-card p-4 shadow-xs">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Objects{objects.length ? ` (${objects.length})` : ""}</h2>
+            <NewButton entity="object" href={`/new/object?basket=${id}`}>Object</NewButton>
+          </div>
+          {objects.length ? (
+            <ul className="space-y-1.5 text-sm">
+              {objects.slice(0, 12).map((o) => (
+                <li key={`${o.object_no}#${o.dup_no}`} className="flex items-baseline gap-2">
+                  <A preview href={href.object(String(o.object_no), Number(o.dup_no))}>{String(o.object_no)}</A>
+                  <span className="min-w-0 truncate text-muted-foreground">{[o.object_name, o.material].filter(Boolean).join(" · ")}</span>
+                </li>
+              ))}
+              {objects.length > 12 && <li><a href="#objects" className="text-xs text-primary hover:underline">All {objects.length} objects</a></li>}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">No objects yet.</p>}
+        </section>
+      }
       tabs={[
-        { key: "details", label: "Details", content: <RecordSections entity="basket" row={b} ctx={ctx} editable={can(user.role, "edit", "basket")} /> },
+        { key: "details", label: "Details", content: <><RecordSections entity="basket" row={b} ctx={ctx} editable={canEdit} />{pottery}</> },
         {
-          key: "pottery", label: "Pottery reading", count: readings.length, content: (
-            <Section title="Pottery reading" aside={b.general_quantity != null ? `General quantity ${String(b.general_quantity)}` : undefined}>
-              <RowsEditor canEdit={can(user.role, "edit", "basket")} save={saveReadings.bind(null, id)} addLabel="Add period"
-                emptyRow={{ period: "", quantity: "" }}
-                rows={readings.map((r) => ({ period: String(r.period ?? ""), quantity: r.quantity == null ? "" : String(r.quantity) }))}
+          key: "levels", label: "Levels", count: levels.length, content: (
+            <Section title="Levels">
+              <RowsEditor canEdit={canEdit} save={saveBasketLevels.bind(null, id)} addLabel="Add level"
+                emptyRow={{ kind: "to", level: "", easting: "", northing: "", note: "" }}
+                rows={levels.map((l) => ({
+                  kind: String(l.kind), level: l.level == null ? "" : String(Number(l.level)), easting: l.easting == null ? "" : String(Number(l.easting)),
+                  northing: l.northing == null ? "" : String(Number(l.northing)), note: String(l.note ?? ""),
+                }))}
                 columns={[
-                  { key: "period", label: "Period", list: periods, placeholder: "LB, IA II…" },
-                  { key: "quantity", label: "Quantity", numeric: true, placeholder: "0", className: "w-28" },
+                  { key: "kind", label: "Type", options: [["from", "From level (upper)"], ["to", "Level (lower)"]], className: "w-44" },
+                  { key: "level", label: "Level", numeric: true, placeholder: "339.64", className: "w-28" },
+                  { key: "easting", label: "Easting (ITM)", numeric: true, placeholder: "194033.21", className: "w-36" },
+                  { key: "northing", label: "Northing (ITM)", numeric: true, placeholder: "623137.76", className: "w-36" },
+                  { key: "note", label: "Note", placeholder: "NE corner…" },
                 ]}>
-                <Table rows={readings} rowKey={(r) => String(r.seq)} empty="No pottery reading." columns={[
-                  { label: "#", sortValue: (r) => sortNum(r.seq), cell: (r) => String(r.seq), className: "w-8 text-muted-foreground" },
-                  { label: "Period", sortValue: (r) => sortText(r.period), cell: (r) => r.period as string },
-                  { label: "Quantity", sortValue: (r) => sortNum(r.quantity), cell: (r) => (r.quantity == null ? "" : String(r.quantity)), className: "tabular-nums" },
+                <Table rows={levels} rowKey={(l) => String(l.seq)} empty="No levels recorded." columns={[
+                  { label: "Type", sortValue: (l) => sortText(l.kind), cell: (l) => (l.kind === "to" ? "Level (lower)" : "From level (upper)") },
+                  { label: "Level", sortValue: (l) => sortNum(l.level), cell: (l) => fmtNum(l.level), className: "tabular-nums" },
+                  { label: "Easting (ITM)", sortValue: (l) => sortNum(l.easting), cell: (l) => (l.easting == null ? "" : Number(l.easting).toFixed(2)), className: "tabular-nums" },
+                  { label: "Northing (ITM)", sortValue: (l) => sortNum(l.northing), cell: (l) => (l.northing == null ? "" : Number(l.northing).toFixed(2)), className: "tabular-nums" },
+                  { label: "Note", sortValue: (l) => sortText(l.note), cell: (l) => l.note as string },
                 ]} />
               </RowsEditor>
+              <p className="mt-3 text-xs text-muted-foreground">The summary and the lists show the highest From level and the lowest Level.</p>
             </Section>
           ),
         },

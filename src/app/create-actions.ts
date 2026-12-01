@@ -164,6 +164,12 @@ export async function createBasket(_p: CreateState, form: FormData): Promise<Cre
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, no, base.locus_id, base.parent_basket_id, base.season_code, base.area_code, base.square, base.from_level, base.to_level, v]);
     await writeSections(conn, "basket", id, form);
+    if (parentId) {
+      // As FileMaker's sub-basket script: the parent's levels (with their coordinates) come along.
+      await conn.query(
+        `INSERT INTO basket_level (id, basket_id, seq, kind, level, easting, northing, note)
+         SELECT UUID(), ?, seq, kind, level, easting, northing, note FROM basket_level WHERE basket_id = ?`, [id, parentId]);
+    }
     return { id, summary: `basket ${no}${parentId ? " (sub-basket)" : ""}`, href: href.basket(no) };
   });
 }

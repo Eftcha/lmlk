@@ -13,11 +13,13 @@ export type RecordTab = TabDef & { content: ReactNode };
  * Layout of every record page: a header that stays in view (breadcrumbs, code, badges, actions),
  * tabs on the left, and a side column with the summary and the first images.
  */
-export function RecordShell({ entity, id, version, crumbs, title, badges, actions, facts, photos, tabs, pager }: {
+export function RecordShell({ entity, id, version, crumbs, title, badges, actions, facts, photos, tabs, pager, asideExtra }: {
   entity: EntityKey; id: string; version: number;
   crumbs: Crumb[]; title: ReactNode; badges?: ReactNode; actions?: ReactNode;
   /** Previous / next record of the list it belongs to (RecordPager). */
   pager?: ReactNode;
+  /** Boxes under the summary in the side column (e.g. a basket's objects). */
+  asideExtra?: ReactNode;
   facts: [string, ReactNode][]; photos: PhotoItem[]; tabs: RecordTab[];
 }) {
   const shownFacts = facts.filter(([, v]) => v !== null && v !== undefined && v !== "");
@@ -56,6 +58,7 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
                 </dl>
               </section>
             )}
+            {asideExtra}
             {photos.length > 0 && (
               <section className="hidden rounded-xl border bg-card p-4 shadow-xs lg:block">
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Images</h2>

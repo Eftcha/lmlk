@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import type { ChildResult } from "@/app/child-actions";
 import { Button } from "@/components/ui/button";
 
-export type RowsColumn = { key: string; label: string; numeric?: boolean; list?: string[]; placeholder?: string; className?: string };
+export type RowsColumn = { key: string; label: string; numeric?: boolean; list?: string[]; placeholder?: string; className?: string; options?: [string, string][] };
 type Rows = Record<string, string>[];
 
 const input = "w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm focus:border-ring focus:outline-none pointer-coarse:py-2.5";
@@ -62,9 +62,15 @@ export function RowsEditor({ columns, rows, save, canEdit, emptyRow, children, a
                 <td className="px-2 py-1 text-xs text-muted-foreground">{i + 1}</td>
                 {columns.map((c) => (
                   <td key={c.key} className={`px-2 py-1 ${c.className ?? ""}`}>
-                    <input className={input} value={r[c.key] ?? ""} onChange={(e) => set(i, c.key, e.target.value)} placeholder={c.placeholder}
-                      inputMode={c.numeric ? "decimal" : undefined} list={c.list?.length ? `rows-${c.key}` : undefined} aria-label={`${c.label}, row ${i + 1}`}
-                      autoFocus={i === draft.length - 1 && c === columns[0] && !r[c.key]} />
+                    {c.options ? (
+                      <select className={input} value={r[c.key] ?? ""} onChange={(e) => set(i, c.key, e.target.value)} aria-label={`${c.label}, row ${i + 1}`}>
+                        {c.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      </select>
+                    ) : (
+                      <input className={input} value={r[c.key] ?? ""} onChange={(e) => set(i, c.key, e.target.value)} placeholder={c.placeholder}
+                        inputMode={c.numeric ? "decimal" : undefined} list={c.list?.length ? `rows-${c.key}` : undefined} aria-label={`${c.label}, row ${i + 1}`}
+                        autoFocus={i === draft.length - 1 && c === columns[0] && !r[c.key]} />
+                    )}
                   </td>
                 ))}
                 <td className="px-1 py-1">
