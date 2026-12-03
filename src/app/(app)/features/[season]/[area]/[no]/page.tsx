@@ -12,6 +12,7 @@ import { fmtDate, fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
 import { can } from "@/lib/permissions";
+import { AddPhotos } from "@/components/photo-upload";
 import { linkTexts } from "@/lib/refs";
 import { editHref, href, hrefForCode } from "@/lib/urls";
 
@@ -62,6 +63,7 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
         {f.dug_as_code ? <span className="text-muted-foreground">Dug as <A preview href={hrefForCode(String(f.dug_as_code))}>{String(f.dug_as_code)}</A></span> : null}
       </>}
       actions={<>
+        {can(user.role, "edit", "feature") && <AddPhotos entity="feature" id={id} compact />}
         <PrintButton kind="feature" id={id} />
         <EditButton entity="feature" href={editHref("feature", id)} />
         {can(user.role, "create", "feature") && <DeleteButton kind="feature" id={id} name={`feature ${String(f.code).replace(/^AZK\//, "")}`} />}
@@ -97,7 +99,7 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
           ),
         },
         { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="feature" id={id} editable={can(user.role, "edit", "feature")} /> },
-        { key: "images", label: "Images", count: attached, content: <ImagesPanel photos={photos} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "feature"), content: <ImagesPanel photos={photos} entity="feature" id={id} editable={can(user.role, "edit", "feature")} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="feature" id={id} /></Section> },
       ]}
     />

@@ -1,0 +1,34 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { requirePermission } from "@/lib/auth";
+import { isUuid } from "@/lib/ids";
+import type { Entity } from "@/lib/permissions";
+import { movePhoto as move, removePhoto as remove } from "@/lib/photos";
+
+// Rearranging and removing a record's images (Images tab). Adding them goes through /api/media/upload.
+
+const ENTITIES: Entity[] = ["locus", "feature", "basket", "object", "pottery_type", "archaeobotany"];
+export type PhotoResult = { ok: true } | { ok: false; error: string };
+
+async function run(entity: Entity, id: string, mediaId: string, act: (u: Awaited<ReturnType<typeof requirePermission>>) => Promise<string | null>): Promise<PhotoResult> {
+  if (!ENTITIES.includes(entity) || !isUuid(id) || !isUuid(mediaId)) return { ok: false, error: "Unknown image." };
+  let user;
+  try {
+    user = await requirePermission("edit", entity);
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+  const error = await act(user);
+  if (error) return { ok: false, error };
+  refresh();
+  return { ok: true };
+}
+
+export async function removePhoto(entity: Entity, id: string, mediaId: string): Promise<PhotoResult> {
+  return run(entity, id, mediaId, (u) => remove(u, entity, id, mediaId));
+}
+
+export async function movePhoto(entity: Entity, id: string, mediaId: string, dir: -1 | 1): Promise<PhotoResult> {
+  return run(entity, id, mediaId, (u) => move(u, entity, id, mediaId, dir === -1 ? -1 : 1));
+}

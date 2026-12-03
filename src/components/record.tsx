@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { A, Badge, Empty, FieldGrid, PhotoGrid, Section, btn, formatValue, type PhotoItem } from "@/components/app-ui";
+import { A, Badge, Empty, FieldGrid, Section, btn, formatValue, type PhotoItem } from "@/components/app-ui";
 import { historyOf, relationsFor, RELATION_LABEL } from "@/lib/data";
 import { currentUser } from "@/lib/auth";
 import { can, type Entity } from "@/lib/permissions";
@@ -8,6 +8,7 @@ import { ENTITIES, sections, type EntityKey } from "@/lib/entities";
 import { linkTexts } from "@/lib/refs";
 import type { RefContext } from "@/lib/refs-parse";
 import { AddRelation, RemoveRelation } from "@/components/relation-editor";
+import { PhotoManager } from "@/components/photo-manager";
 import { hrefForCode } from "@/lib/urls";
 
 type Row = Record<string, unknown>;
@@ -36,11 +37,12 @@ export async function RecordSections({ entity, row, ctx, only, skip, editable = 
 }
 
 /** The Images tab, from photos the page already loaded. */
-export function ImagesPanel({ photos }: { photos: PhotoItem[] }) {
+/** The Images tab: the gallery, and for those who may edit the record, Add photos / Arrange / Remove. */
+export function ImagesPanel({ photos, entity, id, editable = false }: { photos: PhotoItem[]; entity: Entity; id: string; editable?: boolean }) {
   const attached = photos.filter((p) => p.file_status === "attached").length;
   return (
     <Section title="Images" aside={`${attached} attached${photos.length > attached ? `, ${photos.length - attached} not attached yet` : ""}`}>
-      <PhotoGrid photos={photos} />
+      <PhotoManager entity={entity} id={id} photos={photos} editable={editable} />
     </Section>
   );
 }

@@ -190,6 +190,21 @@ the new record's card opens after saving. A sub-basket gets the next free number
 - Tabs with wide tables (a locus's baskets and objects, a basket's sub-baskets and objects) use the full page width;
   records without images have no Images tab. Choosing season 27 (the next one) adds the new season automatically.
 
+### Adding images
+
+- **Add photos** (record header and Images tab; roles that may edit the record): choose Photo / Plan / Drawing / Other
+  and an optional note, then **Take photo** (phones and tablets: opens the camera), **Choose images**, or drop files
+  on the window. Up to 30 MB each; JPEG, PNG, TIFF, WebP. iPhones turn HEIC photos into JPEG when uploading from the
+  browser (the file picker does not ask for HEIC on purpose: the server cannot read it). Files are sent one at a time with progress (`/api/media/upload`, src/lib/photos.ts).
+- Stored like the imported images: the untouched file in `orig/`, 1600 px and 400 px JPEGs in `web/` and `thumb/`,
+  upright by the camera's rotation flag, with the photo date from the file. A file already stored is linked again,
+  not stored twice. A file named like a FileMaker photo of this record that was "not attached yet" (IMG_1227.jpg for
+  IMG_1227) fills that place.
+- **Arrange / remove** (Images tab): ← → change the order (`media_link.seq`; migration 0006 saved the old order, plans
+  first); the first image is the one on lists and printed cards. Remove takes an image off the record; the file is kept.
+  Every add, move and removal is in the record's History.
+- The upload route is left out of `src/proxy.ts` (the proxy would cut request bodies at 10 MB) and checks sign-in itself.
+
 ### Excel export and printed cards
 
 - **Excel** (every list page, every signed-in user): the list as it is filtered and sorted now — search, season, area,

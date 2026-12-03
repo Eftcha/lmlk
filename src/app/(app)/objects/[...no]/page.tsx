@@ -10,6 +10,7 @@ import { fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
 import { can } from "@/lib/permissions";
+import { AddPhotos } from "@/components/photo-upload";
 import { editHref, href, hrefForCode } from "@/lib/urls";
 
 type P = PageProps<"/objects/[...no]">;
@@ -64,6 +65,7 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
         <DupNotice dup={dup} copies={Number(o.copies)} what="Object" />
       </>}
       actions={<>
+        {can(user.role, "edit", "object") && <AddPhotos entity="object" id={id} compact />}
         <PrintButton kind="object" id={id} />
         <EditButton entity="object" href={editHref("object", id)} />
         {can(user.role, "create", "object") && <DeleteButton kind="object" id={id} name={`object ${objectNo}`} />}
@@ -91,7 +93,7 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
             </Section>
           ),
         }] : []),
-        { key: "images", label: "Images", count: attached, content: <ImagesPanel photos={photos} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "object"), content: <ImagesPanel photos={photos} entity="object" id={id} editable={can(user.role, "edit", "object")} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="object" id={id} /></Section> },
       ]}
     />

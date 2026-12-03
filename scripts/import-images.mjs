@@ -270,6 +270,13 @@ try {
   for (let i = 0; i < lrows.length; i += 1000) {
     await conn.query(`INSERT IGNORE INTO media_link (${lcols.join(",")}) VALUES ?`, [lrows.slice(i, i + 1000).map((r) => lcols.map((c) => r[c]))]);
   }
+  // Image order is media_link.seq alone (rearranged in the app): plans first, then photos, drawings, others,
+  // each in FileMaker's field order — the same statement as migration 0006.
+  await conn.query(`UPDATE media_link ml JOIN (
+      SELECT l.id, ROW_NUMBER() OVER (PARTITION BY l.entity_type, l.entity_id
+        ORDER BY m.file_status = 'referenced', FIELD(m.kind, 'plan', 'photo', 'drawing', 'other'), l.seq, m.original_name, l.id) AS rn
+      FROM media_link l JOIN media m ON m.id = l.media_id) x ON x.id = ml.id
+    SET ml.seq = x.rn`);
   await conn.query("DELETE FROM legacy_import_issue WHERE fm_table LIKE 'Images:%'");
   if (issues.length) {
     await conn.query("INSERT INTO legacy_import_issue (fm_table, fm_key, fm_field, raw_value, issue) VALUES ?",

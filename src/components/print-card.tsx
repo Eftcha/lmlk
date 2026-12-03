@@ -45,7 +45,7 @@ export async function PrintCard({ kind, id, images = true }: { kind: PrintKind; 
             <figure key={p.id} className="m-0">
               {/* eslint-disable-next-line @next/next/no-img-element -- printed as is, no resizing service */}
               <img src={`/media/${p.id}/web`} alt={p.original_name ?? ""} className="h-[60mm] w-full border border-neutral-300 object-contain" />
-              <figcaption className="mt-0.5 text-[8pt] text-neutral-500">{p.photo_ref ?? p.original_name}</figcaption>
+              <figcaption className="mt-0.5 text-[8pt] text-neutral-500">{[p.caption, p.photo_ref ?? p.original_name].filter(Boolean).join(" — ")}</figcaption>
             </figure>
           ))}
         </section>

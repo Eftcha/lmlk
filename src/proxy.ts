@@ -23,5 +23,6 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Not the image upload: the proxy would buffer (and cut off) large request bodies; that route checks sign-in itself.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/media/upload).*)"],
 };

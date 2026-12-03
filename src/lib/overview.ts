@@ -85,7 +85,7 @@ export async function latestFinds(season: number, area: string) {
     `SELECT o.object_no, o.dup_no, o.object_name, o.material, x.thumb
        FROM find_object o JOIN basket b ON b.id = o.basket_id
        JOIN (SELECT ml.entity_id, MIN(m.id) thumb FROM media_link ml JOIN media m ON m.id = ml.media_id
-              WHERE ml.entity_type = 'object' AND m.file_status = 'attached' GROUP BY ml.entity_id) x ON x.entity_id = o.id
+              WHERE ml.entity_type = 'object' AND m.file_status = 'attached' AND ml.deleted_at IS NULL AND m.deleted_at IS NULL GROUP BY ml.entity_id) x ON x.entity_id = o.id
       WHERE b.season_code = ? AND b.area_code = ?
       ORDER BY b.basket_date DESC, b.basket_no + 0 DESC, o.serial_no DESC LIMIT 12`,
     [season, area]);

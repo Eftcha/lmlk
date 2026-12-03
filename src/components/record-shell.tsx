@@ -7,7 +7,7 @@ import { RecordTabs, type TabDef } from "@/components/record-tabs";
 import type { PhotoItem } from "@/components/app-ui";
 import type { EntityKey } from "@/lib/entities";
 
-export type RecordTab = TabDef & { content: ReactNode };
+export type RecordTab = TabDef & { content: ReactNode; /** Shown even when empty (Images: for those who may add some). */ keep?: boolean };
 
 /**
  * Layout of every record page: a header that stays in view (breadcrumbs, code, badges, actions),
@@ -23,8 +23,8 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
   facts: [string, ReactNode][]; photos: PhotoItem[]; tabs: RecordTab[];
 }) {
   const shownFacts = facts.filter(([, v]) => v !== null && v !== undefined && v !== "");
-  // No images: no Images tab (photos are added in FileMaker for now; there is no upload yet).
-  const shownTabs = photos.length ? tabs : tabs.filter((t) => t.key !== "images");
+  // No images: no Images tab, unless this user may add some.
+  const shownTabs = photos.length ? tabs : tabs.filter((t) => t.key !== "images" || t.keep);
   return (
     <RecordEditProvider entity={entity} id={id} version={version}>
       <Suspense fallback={null}><RecentTracker kind={entity} label={typeof title === "string" ? title : undefined} /></Suspense>

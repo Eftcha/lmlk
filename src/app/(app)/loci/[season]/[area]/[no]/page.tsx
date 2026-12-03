@@ -10,6 +10,7 @@ import { basketsOfLocus, botanyOfLocus, featuresDugAs, getLocus, listNeighbors, 
 import { fmtBool, fmtDate, fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { can } from "@/lib/permissions";
+import { AddPhotos } from "@/components/photo-upload";
 import { editHref, href, hrefForCode } from "@/lib/urls";
 
 type P = PageProps<"/loci/[season]/[area]/[no]">;
@@ -62,6 +63,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
         ) : null}
       </>}
       actions={<>
+        {can(user.role, "edit", "locus") && <AddPhotos entity="locus" id={id} compact />}
         <PrintButton kind="locus" id={id} />
         <NewButton entity="basket" href={`/new/basket?locus=${id}`}>Basket</NewButton>
         <NewButton entity="feature" href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton>
@@ -112,7 +114,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
             </Section>
           ),
         },
-        { key: "images", label: "Images", count: attached, content: <ImagesPanel photos={photos} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "locus"), content: <ImagesPanel photos={photos} entity="locus" id={id} editable={can(user.role, "edit", "locus")} /> },
         ...(features.length || botany.length ? [{
           key: "related", label: "Features & samples", count: features.length + botany.length, content: (
             <>

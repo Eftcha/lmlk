@@ -248,7 +248,7 @@ export function A({ href, children, code = true, preview = false }: { href: stri
 }
 
 // ------------------------------------------------------------------ photos
-export type PhotoItem = { id: string; file_status: string; kind: string; original_name: string | null; photo_ref: string | null; width_px: number | null; height_px: number | null };
+export type PhotoItem = { id: string; file_status: string; kind: string; original_name: string | null; photo_ref: string | null; caption?: string | null; width_px: number | null; height_px: number | null };
 
 export function PhotoGrid({ photos }: { photos: PhotoItem[] }) {
   return <Gallery photos={photos} />;

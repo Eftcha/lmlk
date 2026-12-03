@@ -134,7 +134,7 @@ type ListDef = {
 };
 
 const thumbOf = (entity: string, alias: string) =>
-  `(SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='${entity}' AND ml.entity_id = ${alias}.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb`;
+  `(SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='${entity}' AND ml.entity_id = ${alias}.id AND m.file_status='attached' AND ml.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY ml.seq LIMIT 1) thumb`;
 const BASKETS_OF = "(SELECT COUNT(*) FROM basket b WHERE b.locus_id = l.id)";
 const OBJECTS_OF_TYPE = "(SELECT COUNT(*) FROM find_object o WHERE o.pottery_type_id = t.id)";
 const READINGS = "(SELECT GROUP_CONCAT(CONCAT_WS(' ', r.period, r.quantity) ORDER BY r.seq SEPARATOR ', ') FROM basket_period_reading r WHERE r.basket_id = b.id)";
@@ -410,10 +410,11 @@ export const getBotany = (id: string) =>
 // ------------------------------------------------------------------ related records
 export function photosFor(entityType: string, id: string): Promise<PhotoItem[]> {
   return rows(
-    `SELECT m.id, m.file_status, m.kind, m.original_name, m.photo_ref, m.width_px, m.height_px
+    // Order: media_link.seq (rearranged on the Images tab; migration 0006), names not attached yet last.
+    `SELECT m.id, m.file_status, m.kind, m.original_name, m.photo_ref, m.caption, m.width_px, m.height_px
        FROM media_link l JOIN media m ON m.id = l.media_id
       WHERE l.entity_type = ? AND l.entity_id = ? AND l.deleted_at IS NULL AND m.deleted_at IS NULL
-      ORDER BY m.file_status = 'referenced', FIELD(m.kind, 'plan', 'photo', 'drawing', 'other'), l.seq, m.original_name`,
+      ORDER BY m.file_status = 'referenced', l.seq, m.original_name, l.id`,
     [entityType, id],
   ) as unknown as Promise<PhotoItem[]>;
 }
@@ -452,7 +453,7 @@ export const featuresDugAs = (locusId: string) =>
 
 export const objectsOfLocus = (locusId: string) =>
   rows(`SELECT o.object_no, o.dup_no, o.object_name, o.material, o.period, b.basket_no,
-          (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb
+          (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' AND ml.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY ml.seq LIMIT 1) thumb
         FROM find_object o JOIN basket b ON b.id = o.basket_id WHERE b.locus_id = ? ORDER BY o.object_no`, [locusId]);
 
 export const botanyOfLocus = (locusId: string) =>
@@ -480,7 +481,7 @@ export const subBaskets = (basketId: string) =>
 const OBJECTS_OF_BASKET_ORDER = "o.serial_no, o.object_no, o.dup_no";
 export const objectsOfBasket = (basketId: string) =>
   rows(`SELECT o.object_no, o.dup_no, o.object_name, o.material, o.period,
-          (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' ORDER BY ml.seq LIMIT 1) thumb
+          (SELECT m.id FROM media_link ml JOIN media m ON m.id = ml.media_id WHERE ml.entity_type='object' AND ml.entity_id = o.id AND m.file_status='attached' AND ml.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY ml.seq LIMIT 1) thumb
         FROM find_object o WHERE o.basket_id = ? ORDER BY ${OBJECTS_OF_BASKET_ORDER}`, [basketId]);
 
 export const botanyOfBasket = (basketId: string) =>

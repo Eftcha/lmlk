@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { getBotany, photosFor } from "@/lib/data";
 import { isUuid } from "@/lib/ids";
 import { can } from "@/lib/permissions";
+import { AddPhotos } from "@/components/photo-upload";
 import { editHref, href, hrefForCode } from "@/lib/urls";
 
 export default function Page({ params }: PageProps<"/botany/[id]">) {
@@ -39,7 +40,7 @@ async function Sample({ params }: { params: PageProps<"/botany/[id]">["params"] 
         {a.sample_type ? <Badge tone="primary">{String(a.sample_type)}</Badge> : null}
         {Number(a.c14_relevant) ? <Badge tone="green">C14 relevant</Badge> : null}
       </>}
-      actions={<EditButton entity="archaeobotany" href={editHref("archaeobotany", id)} />}
+      actions={<>{can(user.role, "edit", "archaeobotany") && <AddPhotos entity="archaeobotany" id={id} compact />}<EditButton entity="archaeobotany" href={editHref("archaeobotany", id)} /></>}
       facts={[
         ["Basket", <A key="b" preview href={href.basket(String(a.basket_no), Number(a.basket_dup))}>{String(a.basket_no)}</A>],
         ["Locus", a.locus_code ? <A preview href={hrefForCode(String(a.locus_code))}>{String(a.locus_code)}</A> : null],
@@ -62,7 +63,7 @@ async function Sample({ params }: { params: PageProps<"/botany/[id]">["params"] 
             </>
           ),
         },
-        { key: "images", label: "Images", count: attached, content: <ImagesPanel photos={photos} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "archaeobotany"), content: <ImagesPanel photos={photos} entity="archaeobotany" id={id} editable={can(user.role, "edit", "archaeobotany")} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="archaeobotany" id={id} /></Section> },
       ]}
     />

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type GalleryPhoto = { id: string; file_status: string; kind: string; original_name: string | null; photo_ref: string | null; width_px: number | null; height_px: number | null };
+export type GalleryPhoto = { id: string; file_status: string; kind: string; original_name: string | null; photo_ref: string | null; caption?: string | null; width_px: number | null; height_px: number | null };
 
 /** Grid of thumbnails; clicking one opens the image viewer. `max` shows only the first n (with a "+n" tile). */
 export function Gallery({ photos, max, moreHref }: { photos: GalleryPhoto[]; max?: number; moreHref?: string }) {
@@ -33,7 +33,7 @@ export function Gallery({ photos, max, moreHref }: { photos: GalleryPhoto[]; max
                 )}
               </button>
               {!max && (
-                <div className="truncate border-t bg-card px-2 py-1.5 text-xs" title={p.original_name ?? ""}>{p.original_name}</div>
+                <div className="truncate border-t bg-card px-2 py-1.5 text-xs" title={[p.caption, p.original_name].filter(Boolean).join(" — ")}>{p.caption || p.original_name}</div>
               )}
             </li>
           ) : (
@@ -224,6 +224,7 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
         <span className="min-w-0 flex-1 truncate text-sm">
           <span className="text-white/60 tabular-nums">{i + 1} / {photos.length}</span>
           <span className="ml-3">{p.original_name}</span>
+          {p.caption && <span className="ml-2 text-white/70">— {p.caption}</span>}
           {p.kind !== "photo" && <span className="ml-2 rounded bg-white/15 px-1.5 py-0.5 text-xs capitalize">{p.kind}</span>}
         </span>
         <button className={btn} onClick={() => { setPan({ x: 0, y: 0 }); setOrigin("50% 50%"); setZoom((z) => !z); }} aria-label={zoom ? "Zoom out" : "Zoom in"} title={zoom ? "Zoom out" : "Zoom in"}>

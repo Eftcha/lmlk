@@ -13,6 +13,7 @@ import { fmtDate, fmtNum } from "@/lib/format";
 import { listHref, readList, withParam } from "@/lib/list-context";
 import { str } from "@/lib/params";
 import { can } from "@/lib/permissions";
+import { AddPhotos } from "@/components/photo-upload";
 import { editHref, href } from "@/lib/urls";
 
 type P = PageProps<"/baskets/[no]">;
@@ -96,6 +97,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         <DupNotice dup={dup} copies={Number(b.copies)} what="Basket" />
       </>}
       actions={<>
+        {can(user.role, "edit", "basket") && <AddPhotos entity="basket" id={id} compact />}
         <PrintButton kind="basket" id={id} />
         {!b.parent_basket_id && <NewButton entity="basket" href={`/new/basket?parent=${id}`}>Sub-basket</NewButton>}
         <NewButton entity="object" href={`/new/object?basket=${id}`}>Object</NewButton>
@@ -204,7 +206,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
             </Section>
           ),
         }] : []),
-        { key: "images", label: "Images", count: attached, content: <ImagesPanel photos={photos} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "basket"), content: <ImagesPanel photos={photos} entity="basket" id={id} editable={can(user.role, "edit", "basket")} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="basket" id={id} /></Section> },
       ]}
     />
