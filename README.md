@@ -198,8 +198,8 @@ the new record's card opens after saving. A sub-basket gets the next free number
   browser (the file picker does not ask for HEIC on purpose: the server cannot read it). Files are sent one at a time with progress (`/api/media/upload`, src/lib/photos.ts).
 - Stored like the imported images: the untouched file in `orig/`, 1600 px and 400 px JPEGs in `web/` and `thumb/`,
   upright by the camera's rotation flag, with the photo date from the file. A file already stored is linked again,
-  not stored twice. A file named like a FileMaker photo of this record that was "not attached yet" (IMG_1227.jpg for
-  IMG_1227) fills that place.
+  not stored twice. File names are never matched to the photo names FileMaker recorded ("not attached yet"):
+  cameras and memory cards reuse numbers, so every upload is a new image.
 - **Arrange / remove** (Images tab): ← → change the order (`media_link.seq`; migration 0006 saved the old order, plans
   first); the first image is the one on lists and printed cards. Remove takes an image off the record; the file is kept.
   Every add, move and removal is in the record's History.

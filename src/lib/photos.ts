@@ -11,8 +11,10 @@ import type { Entity } from "@/lib/permissions";
 
 // Images added to a record from the app (camera, phone gallery, files on a computer). Stored like the images
 // imported from FileMaker (see media.ts): the untouched file in orig/, a 1600 px JPEG in web/, a 400 px JPEG in
-// thumb/. A file already stored (same contents) is linked again instead of stored twice; a file named like a
-// FileMaker photo slot of this record ("IMG_7393" — "not attached yet") fills that slot.
+// thumb/. A file already stored (same contents) is linked again instead of stored twice. File names are never
+// matched to the photo names FileMaker recorded ("IMG_7393", shown as "not attached yet"): cameras and memory
+// cards reuse the same numbers, and the import shares one such name between all records of a season that use it,
+// so a match by name could put the wrong photo on several records. An upload is always a new image.
 
 export const MAX_UPLOAD_MB = 30;
 export const PHOTO_KINDS = ["photo", "plan", "drawing", "other"] as const;
@@ -37,7 +39,7 @@ const OWNER: Record<Entity, string> = {
 };
 
 export type UploadResult =
-  | { ok: true; how: "added" | "slot" | "linked" | "already"; name: string }
+  | { ok: true; how: "added" | "linked" | "already"; name: string }
   | { ok: false; error: string };
 
 const fail = (error: string): UploadResult => ({ ok: false, error });
@@ -74,9 +76,6 @@ export async function addPhoto(user: User, entity: Entity, entityId: string, fil
     const dto = meta.exif && exifReader(meta.exif)?.Photo?.DateTimeOriginal;
     if (dto instanceof Date && !isNaN(dto.getTime()) && dto.getUTCFullYear() > 1990) takenAt = dto.toISOString().slice(0, 19).replace("T", " ");
   } catch { /* no usable date in the file */ }
-  // Photo names compared as db/import_fm.py does: no spaces, "_" or "-", any case ("IMG_1227" = "img 1227").
-  const norm = (v: unknown) => String(v ?? "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[\s_-]+/g, "").toUpperCase();
-  const stem = norm(name);
 
   const conn = await db().getConnection();
   try {
@@ -84,7 +83,7 @@ export async function addPhoto(user: User, entity: Entity, entityId: string, fil
     const [[owner]] = await conn.query<Row[]>(OWNER[entity], [entityId]);
     if (!owner) throw new Error("This record no longer exists.");
     const [links] = await conn.query<Row[]>(
-      `SELECT l.id, l.media_id, l.seq, l.deleted_at, m.file_status, m.sha256, m.photo_ref, m.original_name
+      `SELECT l.id, l.media_id, l.seq, l.deleted_at
          FROM media_link l JOIN media m ON m.id = l.media_id WHERE l.entity_type = ? AND l.entity_id = ?`, [entity, entityId]);
     const live = links.filter((l) => !l.deleted_at);
     const nextSeq = Math.max(0, ...live.map((l) => Number(l.seq))) + 1;
@@ -102,32 +101,23 @@ export async function addPhoto(user: User, entity: Entity, entityId: string, fil
       return { ok: true, how: "linked", name };
     }
 
-    // 2. A photo FileMaker only named ("not attached yet") with this file's name: the file goes into that slot.
-    const slot = live.find((l) => l.file_status === "referenced" && stem && norm(l.photo_ref) === stem);
-    const id = slot ? String(slot.media_id) : randomUUID();
+    // 2. A new image.
+    const id = randomUUID();
     const shard = id.slice(0, 2), key = `orig/${shard}/${id}${ext}`;
     await Promise.all([
       putMediaObject(key, file.bytes, mime),
       putMediaObject(`web/${shard}/${id}.jpg`, web, "image/jpeg"),
       putMediaObject(`thumb/${shard}/${id}.jpg`, thumb, "image/jpeg"),
     ]);
-    if (slot) {
-      await conn.query(
-        `UPDATE media SET file_status = 'attached', storage_key = ?, mime_type = ?, original_name = ?, sha256 = ?, byte_size = ?, width_px = ?,
-           height_px = ?, taken_at = COALESCE(taken_at, ?), uploaded_by = ?, caption = COALESCE(?, caption), row_version = row_version + 1 WHERE id = ?`,
-        [key, mime, name, sha, file.bytes.length, width, height, takenAt, user.id, caption || null, id]);
-      await log(conn, entity, entityId, `attached ${name} (FileMaker photo ${String(slot.photo_ref ?? slot.original_name)})`, user);
-    } else {
-      await conn.query(
-        `INSERT INTO media (id, file_status, storage_key, kind, mime_type, original_name, sha256, byte_size, width_px, height_px, caption,
-           season_code, area_code, taken_at, uploaded_by, row_version) VALUES (?, 'attached', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-        [id, key, kind, mime, name, sha, file.bytes.length, width, height, caption || null, owner.season_code ?? null, owner.area_code ?? null, takenAt, user.id]);
-      await conn.query("INSERT INTO media_link (id, media_id, entity_type, entity_id, seq, row_version) VALUES (?, ?, ?, ?, ?, 1)",
-        [randomUUID(), id, entity, entityId, nextSeq]);
-      await log(conn, entity, entityId, `added ${name}${kind !== "photo" ? ` (${kind})` : ""}`, user);
-    }
+    await conn.query(
+      `INSERT INTO media (id, file_status, storage_key, kind, mime_type, original_name, sha256, byte_size, width_px, height_px, caption,
+         season_code, area_code, taken_at, uploaded_by, row_version) VALUES (?, 'attached', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      [id, key, kind, mime, name, sha, file.bytes.length, width, height, caption || null, owner.season_code ?? null, owner.area_code ?? null, takenAt, user.id]);
+    await conn.query("INSERT INTO media_link (id, media_id, entity_type, entity_id, seq, row_version) VALUES (?, ?, ?, ?, ?, 1)",
+      [randomUUID(), id, entity, entityId, nextSeq]);
+    await log(conn, entity, entityId, `added ${name}${kind !== "photo" ? ` (${kind})` : ""}`, user);
     await conn.commit();
-    return { ok: true, how: slot ? "slot" : "added", name };
+    return { ok: true, how: "added", name };
   } catch (e) {
     await conn.rollback();
     return fail(`${name}: ${(e as Error).message}`);

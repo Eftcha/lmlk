@@ -30,7 +30,6 @@ function send(form: FormData, onProgress: (p: number) => void): Promise<{ ok: bo
 
 const DONE_TEXT: Record<string, string> = {
   added: "Added",
-  slot: "Added in place of the FileMaker photo of that name",
   linked: "Added (this file was already stored)",
   already: "Already on this record",
 };
