@@ -39,7 +39,7 @@ export async function seasonCounts(season: number) {
     q("SELECT area_code a, COUNT(*) n FROM locus WHERE season_code = ? GROUP BY area_code", [season]),
     q("SELECT area_code a, COUNT(*) n FROM basket WHERE season_code = ? GROUP BY area_code", [season]),
     q("SELECT b.area_code a, COUNT(*) n FROM find_object o JOIN basket b ON b.id = o.basket_id WHERE b.season_code = ? GROUP BY b.area_code", [season]),
-    q("SELECT area_code a, COUNT(*) n FROM media WHERE season_code = ? AND file_status = 'attached' GROUP BY area_code", [season]),
+    q("SELECT area_code a, COUNT(*) n FROM media WHERE season_code = ? AND file_status = 'attached' AND deleted_at IS NULL GROUP BY area_code", [season]),
   ]);
   const shape = (rows: Row[]) => ({
     total: rows.reduce((s, r) => s + Number(r.n), 0),
@@ -65,7 +65,7 @@ export async function needsAttention(season: number, area: string) {
     one("SELECT COUNT(*) n FROM basket WHERE season_code = ? AND area_code = ? AND locus_id IS NULL", [season, area]),
     one("SELECT COUNT(*) n FROM locus WHERE season_code = ? AND area_code = ? AND (phase IS NULL OR phase = '')", [season, area]),
     one("SELECT COUNT(*) n FROM basket WHERE season_code = ? AND area_code = ? AND status = 'W'", [season, area]),
-    one("SELECT COUNT(*) n FROM media WHERE season_code = ? AND area_code = ? AND file_status = 'referenced'", [season, area]),
+    one("SELECT COUNT(*) n FROM media WHERE season_code = ? AND area_code = ? AND file_status = 'referenced' AND deleted_at IS NULL", [season, area]),
     one(`SELECT COUNT(*) n FROM basket WHERE season_code = ? AND area_code = ?
            AND basket_no IN (SELECT basket_no FROM (SELECT basket_no FROM basket WHERE dup_no > 0) d)`, [season, area]),
   ]);

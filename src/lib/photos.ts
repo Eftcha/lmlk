@@ -7,7 +7,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { User } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { putMediaObject } from "@/lib/media";
-import type { Entity } from "@/lib/permissions";
+import { can, type Entity } from "@/lib/permissions";
 
 // Images added to a record from the app (camera, phone gallery, files on a computer). Stored like the images
 // imported from FileMaker (see media.ts): the untouched file in orig/, a 1600 px JPEG in web/, a 400 px JPEG in
@@ -134,6 +134,37 @@ async function orderedLinks(conn: PoolConnection, entity: Entity, entityId: stri
       ORDER BY m.file_status = 'referenced', l.seq, m.original_name, l.id FOR UPDATE`, [entity, entityId]);
   return rows;
 }
+
+/**
+ * Deletes an image: it disappears from every record it is on, and each of those records' History says so. Only for
+ * someone who may edit all of those records (otherwise: take it off your own record). Marked deleted, not erased:
+ * the files stay in storage, so an admin can bring it back in the database if it was a mistake.
+ */
+export async function deletePhoto(user: User, mediaId: string): Promise<string | null> {
+  const conn = await db().getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[m]] = await conn.query<Row[]>("SELECT original_name FROM media WHERE id = ? AND file_status = 'attached' AND deleted_at IS NULL FOR UPDATE", [mediaId]);
+    if (!m) throw new Error("This image was already deleted.");
+    const [links] = await conn.query<Row[]>("SELECT id, entity_type, entity_id FROM media_link WHERE media_id = ? AND deleted_at IS NULL FOR UPDATE", [mediaId]);
+    const blocked = [...new Set(links.map((l) => l.entity_type as Entity))].filter((e) => !can(user.role, "edit", e));
+    if (blocked.length || !PHOTO_EDITORS.some((e) => can(user.role, "edit", e))) {
+      throw new Error("This image is also on records your role cannot change, so you cannot delete it. You can take it off your own record instead.");
+    }
+    await conn.query("UPDATE media SET deleted_at = CURRENT_TIMESTAMP(3), row_version = row_version + 1 WHERE id = ?", [mediaId]);
+    await conn.query("UPDATE media_link SET deleted_at = CURRENT_TIMESTAMP(3), row_version = row_version + 1 WHERE media_id = ? AND deleted_at IS NULL", [mediaId]);
+    for (const l of links) await log(conn, l.entity_type as Entity, String(l.entity_id), `deleted ${String(m.original_name ?? "image")}`, user);
+    await conn.commit();
+    return null;
+  } catch (e) {
+    await conn.rollback();
+    return (e as Error).message;
+  } finally {
+    conn.release();
+  }
+}
+
+const PHOTO_EDITORS: Entity[] = ["locus", "feature", "basket", "object", "pottery_type", "archaeobotany"];
 
 /** Takes an image off a record (the file is kept, and the change is in the record's history). */
 export async function removePhoto(user: User, entity: Entity, entityId: string, mediaId: string): Promise<string | null> {

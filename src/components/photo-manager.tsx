@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
-import { movePhoto, removePhoto } from "@/app/photo-actions";
+import { deletePhoto, movePhoto, removePhoto } from "@/app/photo-actions";
 import { Gallery, type GalleryPhoto } from "@/components/gallery";
 import { AddPhotos } from "@/components/photo-upload";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,8 @@ import type { Entity } from "@/lib/permissions";
 
 /**
  * The Images tab. Everyone sees the gallery; those who may edit the record also get "Add photos" and
- * "Arrange", which shows each image with ← → (the first image is the one on lists and printed cards) and Remove.
+ * "Arrange", which shows each image with ← → (the first image is the one on lists and printed cards) and the bin:
+ * remove it from this record (it stays on its other records), or delete the image from every record it is on.
  */
 export function PhotoManager({ entity, id, photos, editable }: { entity: Entity; id: string; photos: GalleryPhoto[]; editable: boolean }) {
   const [arranging, setArranging] = useState(false);
@@ -54,12 +55,12 @@ export function PhotoManager({ entity, id, photos, editable }: { entity: Entity;
               </div>
               <div className="truncate px-2 pt-1.5 text-xs" title={p.original_name ?? ""}>{p.caption || p.original_name}</div>
               {confirm === p.id ? (
-                <div className="flex items-center justify-between gap-1 p-2">
-                  <span className="text-xs">Remove?</span>
-                  <span className="flex gap-1">
-                    <Button size="sm" variant="destructive" disabled={pending} onClick={() => act(() => removePhoto(entity, id, p.id))}>Yes</Button>
-                    <Button size="sm" variant="outline" disabled={pending} onClick={() => setConfirm(null)}>No</Button>
-                  </span>
+                <div className="grid gap-1.5 p-2 [&>button]:h-auto [&>button]:min-h-8 [&>button]:whitespace-normal">
+                  <Button size="sm" variant="outline" disabled={pending} onClick={() => act(() => removePhoto(entity, id, p.id))}
+                    title="Takes the image off this record; it stays on any other record it is on">Remove from here</Button>
+                  <Button size="sm" variant="destructive" disabled={pending} onClick={() => act(() => deletePhoto(p.id))}
+                    title="Deletes the image: it disappears from every record it is on">Delete everywhere</Button>
+                  <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirm(null)}>Cancel</Button>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-1 p-2">
@@ -69,7 +70,7 @@ export function PhotoManager({ entity, id, photos, editable }: { entity: Entity;
                     <Button size="icon" variant="outline" disabled={pending || i === attached.length - 1} aria-label="Move later" title="Move later"
                       onClick={() => act(() => movePhoto(entity, id, p.id, 1))}><ArrowRight /></Button>
                   </span>
-                  <Button size="icon" variant="outline" disabled={pending} aria-label="Remove from this record" title="Remove from this record"
+                  <Button size="icon" variant="outline" disabled={pending} aria-label="Remove or delete" title="Remove from this record, or delete the image"
                     className="text-red-700 hover:text-red-800 dark:text-red-400" onClick={() => setConfirm(p.id)}><Trash2 /></Button>
                 </div>
               )}

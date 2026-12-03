@@ -201,8 +201,13 @@ the new record's card opens after saving. A sub-basket gets the next free number
   not stored twice. File names are never matched to the photo names FileMaker recorded ("not attached yet"):
   cameras and memory cards reuse numbers, so every upload is a new image.
 - **Arrange / remove** (Images tab): ← → change the order (`media_link.seq`; migration 0006 saved the old order, plans
-  first); the first image is the one on lists and printed cards. Remove takes an image off the record; the file is kept.
-  Every add, move and removal is in the record's History.
+  first); the first image is the one on lists and printed cards. The bin offers **Remove from here** (off this record
+  only; it stays on its other records) or **Delete everywhere**. Every add, move and removal is in the record's History.
+- **Delete an image** (viewer: **Delete** under the image, or the bin on the Images tab): the image disappears from
+  every record it is on, and each of those records' History says "deleted …". Only for someone whose role may edit
+  all of those records (a supervisor cannot delete an image that is also on a pottery type; they can remove it from
+  their own record). It is marked deleted (`media.deleted_at`), not erased: the files stay in storage, so an admin can
+  bring it back in the database.
 - The upload route is left out of `src/proxy.ts` (the proxy would cut request bodies at 10 MB) and checks sign-in itself.
 - **Tags** (under the image in the viewer): one image can be on several records — a photo showing L412 and F506, a
   plan of a whole area. The strip lists every record the image is on (each a link; the record you came from is ringed).
