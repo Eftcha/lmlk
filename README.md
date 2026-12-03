@@ -204,6 +204,12 @@ the new record's card opens after saving. A sub-basket gets the next free number
   first); the first image is the one on lists and printed cards. Remove takes an image off the record; the file is kept.
   Every add, move and removal is in the record's History.
 - The upload route is left out of `src/proxy.ts` (the proxy would cut request bodies at 10 MB) and checks sign-in itself.
+- **Tags** (under the image in the viewer): one image can be on several records — a photo showing L412 and F506, a
+  plan of a whole area. The strip lists every record the image is on (each a link; the record you came from is ringed).
+  **+ Tag** finds records by what you type: `L412`, `F506`, `412`, `24/W1/L412`, a basket `52532`, an object
+  `52532/50`, a pottery type code; records of the image's own season and area come first. × takes the image off that
+  record. Tags are simply `media_link` rows (src/lib/photo-tags.ts, `/api/media/<id>/tags`, `/api/media/targets`);
+  you can tag only on records your role may edit, and each tag is in that record's History.
 
 ### Excel export and printed cards
 

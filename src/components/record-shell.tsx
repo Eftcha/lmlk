@@ -62,7 +62,7 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
             {photos.length > 0 && (
               <section className="hidden rounded-xl border bg-card p-4 shadow-xs lg:block">
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Images</h2>
-                <Gallery photos={photos} max={4} moreHref="#images" />
+                <Gallery photos={photos} max={4} moreHref="#images" record={{ entity, id }} />
               </section>
             )}
           </aside>

@@ -4,11 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PhotoTags } from "@/components/photo-tags";
+import type { Entity } from "@/lib/permissions";
 
 export type GalleryPhoto = { id: string; file_status: string; kind: string; original_name: string | null; photo_ref: string | null; caption?: string | null; width_px: number | null; height_px: number | null };
 
 /** Grid of thumbnails; clicking one opens the image viewer. `max` shows only the first n (with a "+n" tile). */
-export function Gallery({ photos, max, moreHref }: { photos: GalleryPhoto[]; max?: number; moreHref?: string }) {
+/** `record`: the record whose page this is (marked among the image's tags in the viewer). */
+export function Gallery({ photos, max, moreHref, record }: { photos: GalleryPhoto[]; max?: number; moreHref?: string; record?: { entity: Entity; id: string } }) {
   const attached = photos.filter((p) => p.file_status === "attached");
   const [open, setOpen] = useState<number | null>(null);
   const close = useCallback(() => setOpen(null), []);
@@ -48,7 +51,7 @@ export function Gallery({ photos, max, moreHref }: { photos: GalleryPhoto[]; max
       {moreHref && hidden > 0 && (
         <a href={moreHref} className="mt-2 inline-block text-xs text-link hover:underline">All {photos.length} images</a>
       )}
-      {open !== null && attached.length > 0 && <Lightbox photos={attached} start={open} onClose={close} />}
+      {open !== null && attached.length > 0 && <Lightbox photos={attached} start={open} onClose={close} record={record} />}
     </>
   );
 }
@@ -80,7 +83,7 @@ const canFloat = () => window.matchMedia("(min-width: 768px) and (pointer: fine)
  * to full screen. On phones and tablets it is always full screen. Arrows or swipe move between images,
  * clicking the image zooms (drag to pan), Esc closes.
  */
-function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: number; onClose: () => void }) {
+function Lightbox({ photos, start, onClose, record }: { photos: GalleryPhoto[]; start: number; onClose: () => void; record?: { entity: Entity; id: string } }) {
   const [i, setI] = useState(start);
   const [zoom, setZoom] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
@@ -90,7 +93,8 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
   const [box, setBox] = useState<Box>(initialBox);
   const rootRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean; px: number; py: number } | null>(null);
-  const p = photos[i];
+  // After a change on the page (an image taken off this record) the list may be shorter than before.
+  const p = photos[Math.min(i, photos.length - 1)];
   const go = useCallback((d: number) => {
     setZoom(false);
     setPan({ x: 0, y: 0 });
@@ -192,6 +196,7 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
   // Floating window with focus: arrows move between images and never reach the record's own paging.
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (full || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    if ((e.target as HTMLElement).closest("input, textarea")) return;
     e.preventDefault();
     e.stopPropagation();
     go(e.key === "ArrowRight" ? 1 : -1);
@@ -264,6 +269,7 @@ function Lightbox({ photos, start, onClose }: { photos: GalleryPhoto[]; start: n
           </button>
         )}
       </div>
+      <PhotoTags key={p.id} mediaId={p.id} current={record} />
       {!full && (
         <div onPointerDown={(e) => startMove(e, "size")} className="absolute bottom-0 right-0 size-5 cursor-nwse-resize" title="Drag to resize" aria-hidden>
           <svg viewBox="0 0 20 20" className="size-5 text-white/40"><path d="M18 8v10H8M18 13v5h-5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>

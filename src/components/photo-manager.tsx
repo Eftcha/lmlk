@@ -42,7 +42,7 @@ export function PhotoManager({ entity, id, photos, editable }: { entity: Entity;
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {!arranging ? (
-        <Gallery photos={photos} />
+        <Gallery photos={photos} record={{ entity, id }} />
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-busy={pending}>
           {attached.map((p, i) => (

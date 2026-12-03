@@ -4,9 +4,11 @@ import { refresh } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import { isUuid } from "@/lib/ids";
 import type { Entity } from "@/lib/permissions";
+import { tagPhoto as tag } from "@/lib/photo-tags";
 import { movePhoto as move, removePhoto as remove } from "@/lib/photos";
 
-// Rearranging and removing a record's images (Images tab). Adding them goes through /api/media/upload.
+// Rearranging and removing a record's images (Images tab), and tags (image viewer). Adding images goes through
+// /api/media/upload.
 
 const ENTITIES: Entity[] = ["locus", "feature", "basket", "object", "pottery_type", "archaeobotany"];
 export type PhotoResult = { ok: true } | { ok: false; error: string };
@@ -31,4 +33,14 @@ export async function removePhoto(entity: Entity, id: string, mediaId: string): 
 
 export async function movePhoto(entity: Entity, id: string, mediaId: string, dir: -1 | 1): Promise<PhotoResult> {
   return run(entity, id, mediaId, (u) => move(u, entity, id, mediaId, dir === -1 ? -1 : 1));
+}
+
+/** Puts an image on one more record (a tag). Needs permission to edit that record. */
+export async function tagPhoto(mediaId: string, entity: Entity, id: string): Promise<PhotoResult> {
+  return run(entity, id, mediaId, (u) => tag(u, mediaId, entity, id));
+}
+
+/** Takes an image off one record (the tag); the image stays on its other records. */
+export async function untagPhoto(mediaId: string, entity: Entity, id: string): Promise<PhotoResult> {
+  return run(entity, id, mediaId, (u) => remove(u, entity, id, mediaId));
 }
