@@ -270,6 +270,22 @@ export function listRecords(name: ListName, p: ListParams) {
   const d = LISTS[name];
   return paged(d.select, d.from, whereOf(name, p), orderOf(name, p), p);
 }
+/**
+ * Every record of a list as it is filtered and sorted now, without paging (Excel export, printing all cards).
+ * `select` is built by the caller from fixed column names only — never from user text.
+ */
+export async function listAll(name: ListName, p: ListParams, select: string, limit: number): Promise<{ rows: Row[]; total: number }> {
+  const d = LISTS[name];
+  const w = whereOf(name, p).filter(([s]) => s);
+  const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
+  const args = w.flatMap(([, a]) => a);
+  const [[{ n }]] = await db().query<Row[]>(`SELECT COUNT(*) n FROM ${d.from} ${clause}`, args);
+  const list = await rows(`SELECT ${select} FROM ${d.from} ${clause} ORDER BY ${orderOf(name, p)} LIMIT ?`, [...args, limit]);
+  return { rows: list, total: Number(n) };
+}
+/** Expressions the export reuses (counts and pottery readings, as on the lists). */
+export const LIST_EXPR = { BASKETS_OF, OBJECTS_OF_TYPE, READINGS } as const;
+
 export const listLoci = (p: ListParams) => listRecords("loci", p);
 export const listFeatures = (p: ListParams) => listRecords("features", p);
 export const listBaskets = (p: ListParams) => listRecords("baskets", p);
@@ -351,30 +367,39 @@ export async function columnValues(name: ListName, col: string, p: ListParams): 
 }
 
 // ------------------------------------------------------------------ single records
-export const getLocus = (s: number, a: string, no: number) =>
-  one(`SELECT l.*, f.code final_locus_code FROM locus l LEFT JOIN locus f ON f.id = l.final_locus_id
-       WHERE l.season_code = ? AND l.area_code = ? AND l.locus_no = ?`, [s, a, no]);
-
-export const getFeature = (s: number, a: string, no: number, dup: number) =>
-  one(`SELECT f.*, d.code dug_as_code,
+const LOCUS_SQL = "SELECT l.*, f.code final_locus_code FROM locus l LEFT JOIN locus f ON f.id = l.final_locus_id";
+const FEATURE_SQL = `SELECT f.*, d.code dug_as_code,
          (SELECT COUNT(*) FROM feature x WHERE x.season_code = f.season_code AND x.area_code = f.area_code AND x.feature_no = f.feature_no) copies
-       FROM feature f LEFT JOIN locus d ON d.id = f.dug_as_locus_id
-       WHERE f.season_code = ? AND f.area_code = ? AND f.feature_no = ? AND f.dup_no = ?`, [s, a, no, dup]);
-
-export const getBasket = (no: string, dup: number) =>
-  one(`SELECT b.*, l.code locus_code, l.season_code locus_season, l.area_code locus_area, l.locus_no, l.phase locus_phase, l.period locus_period,
+       FROM feature f LEFT JOIN locus d ON d.id = f.dug_as_locus_id`;
+const BASKET_SQL = `SELECT b.*, l.code locus_code, l.season_code locus_season, l.area_code locus_area, l.locus_no, l.phase locus_phase, l.period locus_period,
          p.basket_no parent_no, p.dup_no parent_dup,
          (SELECT COUNT(*) FROM basket x WHERE x.basket_no = b.basket_no) copies
-       FROM basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id
-       WHERE b.basket_no = ? AND b.dup_no = ?`, [no, dup]);
-
-export const getObject = (objectNo: string, dup: number) =>
-  one(`SELECT o.*, b.basket_no, b.dup_no basket_dup, b.season_code, b.area_code, l.code locus_code, l.phase locus_phase,
+       FROM basket b LEFT JOIN locus l ON l.id = b.locus_id LEFT JOIN basket p ON p.id = b.parent_basket_id`;
+const OBJECT_SQL = `SELECT o.*, b.basket_no, b.dup_no basket_dup, b.season_code, b.area_code, l.code locus_code, l.phase locus_phase,
          t.type_code, t.vessel_class,
          (SELECT COUNT(*) FROM find_object x WHERE x.object_no = o.object_no) copies
        FROM find_object o LEFT JOIN basket b ON b.id = o.basket_id LEFT JOIN locus l ON l.id = b.locus_id
-       LEFT JOIN pottery_type t ON t.id = o.pottery_type_id
-       WHERE o.object_no = ? AND o.dup_no = ?`, [objectNo, dup]);
+       LEFT JOIN pottery_type t ON t.id = o.pottery_type_id`;
+
+export const getLocus = (s: number, a: string, no: number) =>
+  one(`${LOCUS_SQL} WHERE l.season_code = ? AND l.area_code = ? AND l.locus_no = ?`, [s, a, no]);
+
+export const getFeature = (s: number, a: string, no: number, dup: number) =>
+  one(`${FEATURE_SQL} WHERE f.season_code = ? AND f.area_code = ? AND f.feature_no = ? AND f.dup_no = ?`, [s, a, no, dup]);
+
+export const getBasket = (no: string, dup: number) =>
+  one(`${BASKET_SQL} WHERE b.basket_no = ? AND b.dup_no = ?`, [no, dup]);
+
+export const getObject = (objectNo: string, dup: number) =>
+  one(`${OBJECT_SQL} WHERE o.object_no = ? AND o.dup_no = ?`, [objectNo, dup]);
+
+/** The same records by database id (printed cards). */
+export const recordById = {
+  locus: (id: string) => one(`${LOCUS_SQL} WHERE l.id = ?`, [id]),
+  feature: (id: string) => one(`${FEATURE_SQL} WHERE f.id = ?`, [id]),
+  basket: (id: string) => one(`${BASKET_SQL} WHERE b.id = ?`, [id]),
+  object: (id: string) => one(`${OBJECT_SQL} WHERE o.id = ?`, [id]),
+};
 
 export const getType = (code: string) => one("SELECT * FROM pottery_type WHERE type_code = ?", [code]);
 

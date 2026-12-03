@@ -4,6 +4,7 @@ import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar, Thumb } from "@/components/filter-bar";
 import { NewButton } from "@/components/record";
 import { SearchSplit } from "@/components/search-split";
+import { ListActions } from "@/components/list-actions";
 import { A, Badge, type Column, columnLabels, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
 import { filterKinds, identifiedRecords, listFeatures, seasonsAndAreas, suggestions } from "@/lib/data";
 import { keep, sortHref, type SP } from "@/lib/params";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Features" };
 export default function Page({ searchParams }: PageProps<"/features">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Features" actions={<Suspense fallback={null}><NewButton href="/new/feature" entity="feature">New feature</NewButton></Suspense>} />
+      <PageHeader title="Features" actions={<Suspense fallback={null}><ListActions list="features" /><NewButton href="/new/feature" entity="feature">New feature</NewButton></Suspense>} />
       <RecentStrip kind="feature" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />

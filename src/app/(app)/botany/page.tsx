@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar } from "@/components/filter-bar";
+import { ListActions } from "@/components/list-actions";
 import { A, type Column, columnLabels, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
 import { filterKinds, listBotany, seasonsAndAreas } from "@/lib/data";
 import { fmtBool } from "@/lib/format";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Archaeobotany" };
 export default function Page({ searchParams }: PageProps<"/botany">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Archaeobotany samples" />
+      <PageHeader title="Archaeobotany samples" actions={<Suspense fallback={null}><ListActions list="botany" cards={false} /></Suspense>} />
       <RecentStrip kind="archaeobotany" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />

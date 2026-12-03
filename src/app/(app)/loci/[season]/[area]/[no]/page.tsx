@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Thumb } from "@/components/filter-bar";
 import { A, Badge, Empty, Section, Skeleton, sortNum, sortText, StatusBadge, Table } from "@/components/app-ui";
-import { EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections, Stratigraphy } from "@/components/record";
+import { EditButton, History, ImagesPanel, NewButton, NotFound, PrintButton, RecordSections, Stratigraphy } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
 import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
@@ -62,6 +62,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
         ) : null}
       </>}
       actions={<>
+        <PrintButton kind="locus" id={id} />
         <NewButton entity="basket" href={`/new/basket?locus=${id}`}>Basket</NewButton>
         <NewButton entity="feature" href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton>
         <EditButton entity="locus" href={editHref("locus", id)} />

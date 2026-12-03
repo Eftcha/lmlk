@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar, Thumb } from "@/components/filter-bar";
+import { ListActions } from "@/components/list-actions";
 import { A, Badge, type Column, columnLabels, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
 import { filterKinds, identifiedRecords, listObjects, seasonsAndAreas, suggestions } from "@/lib/data";
 import { keep, sortHref, type SP } from "@/lib/params";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Objects" };
 export default function Page({ searchParams }: PageProps<"/objects">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Objects" />
+      <PageHeader title="Objects" actions={<Suspense fallback={null}><ListActions list="objects" /></Suspense>} />
       <RecentStrip kind="object" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />

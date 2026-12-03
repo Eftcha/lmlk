@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { A, Badge, RefText, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
-import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections, Stratigraphy } from "@/components/record";
+import { DupNotice, EditButton, History, ImagesPanel, NotFound, PrintButton, RecordSections, Stratigraphy } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
 import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
@@ -62,6 +62,7 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
         {f.dug_as_code ? <span className="text-muted-foreground">Dug as <A preview href={hrefForCode(String(f.dug_as_code))}>{String(f.dug_as_code)}</A></span> : null}
       </>}
       actions={<>
+        <PrintButton kind="feature" id={id} />
         <EditButton entity="feature" href={editHref("feature", id)} />
         {can(user.role, "create", "feature") && <DeleteButton kind="feature" id={id} name={`feature ${String(f.code).replace(/^AZK\//, "")}`} />}
       </>}

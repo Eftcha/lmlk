@@ -189,6 +189,19 @@ the new record's card opens after saving. A sub-basket gets the next free number
   Relevant for report and the whole Finds and report section (`hidden` in src/lib/entities.ts).
 - Tabs with wide tables (a locus's baskets and objects, a basket's sub-baskets and objects) use the full page width;
   records without images have no Images tab. Choosing season 27 (the next one) adds the new season automatically.
+
+### Excel export and printed cards
+
+- **Excel** (every list page, every signed-in user): the list as it is filtered and sorted now — search, season, area,
+  column-header filters — as an .xlsx file (`/api/export/<list>`, src/lib/export.ts). Columns: the record's
+  identification, then every field shown on the record page (hidden fields left out), then counts / levels / pottery
+  reading. Dates are real Excel dates, levels and numbers are numbers; header row frozen with filters. Up to 60,000 rows.
+- **Print** (record page) opens the record as an A4 card in a new tab (`/print/<locus|feature|basket|object>/<id>`):
+  identification, filled fields, stratigraphy, and what a paper card needs (a locus's baskets and objects, a basket's
+  levels, pottery reading and objects, a feature's elevations, an object's joins), plus up to two images.
+- **Print cards** (loci, features, baskets, objects lists) prints every card of the filtered list, one per page
+  (`/print/list/<list>?…`, first 300 — narrow the list for more). "Hide images" for a lighter print job.
+  The cards are black on white whatever the screen theme.
 Results and the review list are described in [docs/schema-design.md §6a](docs/schema-design.md).
 
 ## Deploy on Railway (first time)

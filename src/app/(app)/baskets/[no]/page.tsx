@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Thumb } from "@/components/filter-bar";
 import { A, Badge, Empty, Section, Skeleton, sortNum, sortText, StatusBadge, Table } from "@/components/app-ui";
-import { DupNotice, EditButton, History, ImagesPanel, NewButton, NotFound, RecordSections } from "@/components/record";
+import { DupNotice, EditButton, History, ImagesPanel, NewButton, NotFound, PrintButton, RecordSections } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
 import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
@@ -96,6 +96,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         <DupNotice dup={dup} copies={Number(b.copies)} what="Basket" />
       </>}
       actions={<>
+        <PrintButton kind="basket" id={id} />
         {!b.parent_basket_id && <NewButton entity="basket" href={`/new/basket?parent=${id}`}>Sub-basket</NewButton>}
         <NewButton entity="object" href={`/new/object?basket=${id}`}>Object</NewButton>
         <NewButton entity="archaeobotany" href={`/new/sample?basket=${id}`}>Botany sample</NewButton>

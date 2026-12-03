@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { A, Badge, Section, Skeleton, sortNum, sortText, Table } from "@/components/app-ui";
-import { DupNotice, EditButton, History, ImagesPanel, NotFound, RecordSections } from "@/components/record";
+import { DupNotice, EditButton, History, ImagesPanel, NotFound, PrintButton, RecordSections } from "@/components/record";
 import { RecordPager } from "@/components/record-pager";
 import { DeleteButton } from "@/components/delete-button";
 import { RecordShell } from "@/components/record-shell";
@@ -64,6 +64,7 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
         <DupNotice dup={dup} copies={Number(o.copies)} what="Object" />
       </>}
       actions={<>
+        <PrintButton kind="object" id={id} />
         <EditButton entity="object" href={editHref("object", id)} />
         {can(user.role, "create", "object") && <DeleteButton kind="object" id={id} name={`object ${objectNo}`} />}
       </>}

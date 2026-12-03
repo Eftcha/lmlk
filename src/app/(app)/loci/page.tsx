@@ -4,6 +4,7 @@ import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar, Thumb } from "@/components/filter-bar";
 import { NewButton } from "@/components/record";
 import { SearchSplit } from "@/components/search-split";
+import { ListActions } from "@/components/list-actions";
 import { A, type Column, columnLabels, PageHeader, Pager, Skeleton, StatusBadge, Table } from "@/components/app-ui";
 import { filterKinds, identifiedRecords, listLoci, seasonsAndAreas } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Loci" };
 export default function Page({ searchParams }: PageProps<"/loci">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Loci" actions={<Suspense fallback={null}><NewButton href="/new/locus" entity="locus">New locus</NewButton></Suspense>} />
+      <PageHeader title="Loci" actions={<Suspense fallback={null}><ListActions list="loci" /><NewButton href="/new/locus" entity="locus">New locus</NewButton></Suspense>} />
       <RecentStrip kind="locus" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />

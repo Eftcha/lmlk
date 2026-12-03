@@ -158,6 +158,11 @@ export async function NewButton({ href, entity, children }: { href: string; enti
   return <Link href={href} className={btn}>+ {children}</Link>;
 }
 
+/** Opens the record as a printable card in a new tab (src/app/print). */
+export function PrintButton({ kind, id }: { kind: "locus" | "feature" | "basket" | "object"; id: string }) {
+  return <a href={`/print/${kind}/${id}`} target="_blank" rel="noopener" className={btn} title="Print this record as a card">Print</a>;
+}
+
 export async function EditButton({ href, entity }: { href: string; entity: Entity }) {
   const u = await currentUser();
   if (!can(u?.role, "edit", entity)) return null;

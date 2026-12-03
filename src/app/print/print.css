@@ -1,0 +1,24 @@
+/* Printed record cards: A4, one record per page, black on white whatever the screen theme. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+.print-sheet {
+  color-scheme: light;
+}
+.print-sheet .print-card + .print-card {
+  break-before: page;
+}
+@media screen {
+  .print-sheet .print-card {
+    padding: 12mm;
+    margin-bottom: 8mm;
+    background: white;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  }
+}
+@media print {
+  html, body {
+    background: white !important;
+  }
+}

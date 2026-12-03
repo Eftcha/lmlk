@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { RecentStrip } from "@/components/recent";
 import { columnFilters, FilterBar, Thumb } from "@/components/filter-bar";
 import { NewButton } from "@/components/record";
+import { ListActions } from "@/components/list-actions";
 import { A, type Column, columnLabels, PageHeader, Pager, Skeleton, Table } from "@/components/app-ui";
 import { filterKinds, listTypes } from "@/lib/data";
 import { keep, sortHref, type SP } from "@/lib/params";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Pottery types" };
 export default function Page({ searchParams }: PageProps<"/types">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Pottery types" actions={<Suspense fallback={null}><NewButton href="/new/type" entity="pottery_type">New type</NewButton></Suspense>} />
+      <PageHeader title="Pottery types" actions={<Suspense fallback={null}><ListActions list="types" cards={false} /><NewButton href="/new/type" entity="pottery_type">New type</NewButton></Suspense>} />
       <RecentStrip kind="pottery_type" />
       <Suspense fallback={<Skeleton />}>
         <List searchParams={searchParams} />
