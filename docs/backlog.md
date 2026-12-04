@@ -4,11 +4,9 @@ Work agreed on but set aside for later. Newest decisions first. Move an item out
 
 ## Priority now (2026-12-03)
 
-1. **Phase Plans in Tellbook**: connect the Phase Plans app (`..\PhasePlans`) to Tellbook, in three stages:
-   (1) Phase Plans reads features, loci, phases and stratigraphic relations from Tellbook instead of Excel exports,
-   with links both ways (plan → record card, card → plan); (2) move the phase table, stone → feature tagging
-   (16,516 tagged stones in 7 areas, kept as they are, no re-tagging) and the drawings into Tellbook; (3) a "Plans"
-   screen in Tellbook (phase plan, tagging, whole-tell map). Stage 1 gives most of the daily benefit.
+1. **Phase Plans in Tellbook**: Phase Plans (`..\PhasePlans`) becomes part of Tellbook, not a separate app:
+   plans, stone → feature tagging (16,516 tagged stones, kept as they are), whole-tell map and stratigraphy as
+   Tellbook screens. Stages A–E and the open decisions: docs/plan-phase-plans-in-tellbook.md (awaiting approval).
 2. **"Ask Tellbook"**: reports from a free-text request (Hebrew or English) via Claude. Questions that return a list
    become ordinary list filters (export, print, pager work as usual); counts and summaries run on read-only views;
    good questions can be saved as reports. Needs an Anthropic API key in Railway's variables.
