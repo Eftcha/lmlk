@@ -26,3 +26,10 @@ Work agreed on but set aside for later. Newest decisions first. Move an item out
 - **Reading record codes written inside images**: see docs/proposal-reading-codes-in-images.md.
 - **Map, Harris matrix, list upgrades** (column chooser, grid view).
 - **Object names**: consolidate the 223 spellings in the data to FileMaker's 142-value list.
+- **"ToDo" button on suggestions**: on the Suggestions page, admins get a "ToDo" button next to "Answer". Pressing it
+  creates a GitHub issue in the Tellbook code project (Eftcha/lmlk) with everything about the suggestion: title,
+  details, kind, who suggested it, number of +1 votes, the page it was about, the admin's reply and a link back to it
+  in Tellbook. The suggestion's status does not change. Afterwards only admins see "GitHub issue #…" on the
+  suggestion, and the button is gone, so one suggestion never makes two issues. Touches the admin answer box
+  (src/app/(app)/suggestions/answer-form.tsx), a new action in suggestions/actions.ts, a new migration that stores
+  the issue number on the `suggestion` table, and a GitHub access key added to Railway's variables. A few hours.
