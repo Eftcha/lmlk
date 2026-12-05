@@ -1,5 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
+import { advField, type ListKey } from "@/lib/adv-filter";
+import { advWhere } from "@/lib/adv-sql";
 import { EMPTY_VALUE, type FilterKind } from "@/lib/col-filters";
 import { db } from "@/lib/db";
 import { basketTarget, featureTarget, locusTarget, objectTarget, type MentionTarget } from "@/lib/mentions";
@@ -231,7 +233,7 @@ const LISTS: Record<ListName, ListDef> = {
 
 /** Which columns of a list can be filtered, and how (for the header menus). */
 export const filterKinds = (name: ListName): Record<string, FilterKind> =>
-  Object.fromEntries(Object.entries(LISTS[name].cols).map(([k, c]) => [k, c.kind]));
+  ({ ...Object.fromEntries(Object.entries(LISTS[name].cols).map(([k, c]) => [k, c.kind])), adv: "advanced" });
 
 /** SQL conditions for the column filters (f.<column>=…); unknown columns and malformed values are ignored. */
 function colWhere(cols: Record<string, ColSpec>, f: Record<string, string> | undefined, skip?: string): [string, unknown[]][] {
@@ -263,7 +265,10 @@ function colWhere(cols: Record<string, ColSpec>, f: Record<string, string> | und
   return out;
 }
 
-const whereOf = (name: ListName, p: ListParams, skipCol?: string) => [...LISTS[name].where(p), ...colWhere(LISTS[name].cols, p.cols, skipCol)];
+/** The advanced filter (f.adv=…, src/lib/adv-filter.ts) matches numbers the same way as the column filters. */
+const MATCHERS = { code: codeWhere, basket: basketWhere };
+const whereOf = (name: ListName, p: ListParams, skipCol?: string) => [...LISTS[name].where(p), ...colWhere(LISTS[name].cols, p.cols, skipCol),
+  ...(skipCol === "adv" ? [] : advWhere(name, p.cols?.adv, MATCHERS))];
 const orderOf = (name: ListName, p: ListParams) => orderBy(LISTS[name].sort, p, LISTS[name].fallback);
 
 export function listRecords(name: ListName, p: ListParams) {
@@ -362,6 +367,32 @@ export async function columnValues(name: ListName, col: string, p: ListParams): 
   const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
   const r = await rows(
     `SELECT NULLIF(${spec.expr}, '') v, COUNT(*) n FROM ${d.from} ${clause} GROUP BY NULLIF(${spec.expr}, '') ORDER BY v IS NULL, v LIMIT 500`,
+    w.flatMap(([, a]) => a));
+  return r.map((x) => ({ v: x.v === null ? null : String(x.v), n: Number(x.n) }));
+}
+
+/** How many records the list would show with this advanced filter instead of its current one (live count). */
+export async function advCount(name: ListName, p: ListParams, raw: string): Promise<number> {
+  const d = LISTS[name];
+  const w = whereOf(name, { ...p, cols: { ...p.cols, adv: raw } }).filter(([s]) => s);
+  const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
+  const [[{ n }]] = await db().query<Row[]>(`SELECT COUNT(*) n FROM ${d.from} ${clause}`, w.flatMap(([, a]) => a));
+  return Number(n);
+}
+
+/**
+ * The values of an advanced-filter field across the list as it is filtered now (except by the advanced filter
+ * itself), with how many records have each: the checklist of "is any of". Related records count their parent once.
+ */
+export async function advValues(name: ListName, key: string, p: ListParams): Promise<{ v: string | null; n: number }[] | null> {
+  const d = LISTS[name], f = advField(name as ListKey, key);
+  if (!f || f.type !== "list") return null;
+  const w = whereOf(name, p, "adv").filter(([s]) => s);
+  const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
+  const from = f.rel ? `${d.from} JOIN (${f.rel.from}) ON ${f.rel.on}` : d.from;
+  const count = f.rel ? `COUNT(DISTINCT ${d.id})` : "COUNT(*)";
+  const order = f.numeric ? "v IS NULL, v + 0" : "v IS NULL, v";
+  const r = await rows(`SELECT NULLIF(${f.expr}, '') v, ${count} n FROM ${from} ${clause} GROUP BY NULLIF(${f.expr}, '') ORDER BY ${order} LIMIT 500`,
     w.flatMap(([, a]) => a));
   return r.map((x) => ({ v: x.v === null ? null : String(x.v), n: Number(x.n) }));
 }

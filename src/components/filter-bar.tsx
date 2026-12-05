@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
+import { AdvancedFilter } from "@/components/advanced-filter";
 import { buttonVariants } from "@/components/ui/button";
+import { describeSpec, isAdvList, parseSpec } from "@/lib/adv-filter";
 import { describeFilter, type FilterKind } from "@/lib/col-filters";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +26,9 @@ export function FilterBar({ path, q, placeholder, selects, sort, flags = [], col
   path: string; q?: string; placeholder: string; selects: Select[]; sort?: { sort?: string; dir?: string }; flags?: Flag[]; columns?: ColumnFilter[];
 }) {
   const onFlags = flags.filter((f) => f.on);
+  // The advanced filter window (src/components/advanced-filter.tsx), on the list pages /loci, /baskets…
+  const slug = path.slice(1);
+  const advList = isAdvList(slug) ? slug : null;
   const active = [...selects.filter((s) => s.value), ...onFlags.map((f) => ({ name: f.name, label: f.label, options: [], value: "1" }))];
   const colPairs = columns.map((c) => [`f.${c.key}`, c.value] as [string, string]);
   const keepSort = [...Object.entries(sort ?? {}).filter(([, v]) => v), ...onFlags.map((f) => [f.name, "1"]), ...colPairs] as [string, string][];
@@ -48,6 +53,7 @@ export function FilterBar({ path, q, placeholder, selects, sort, flags = [], col
           </label>
         ))}
         <button className={buttonVariants()}>Show</button>
+        {advList && <AdvancedFilter list={advList} value={columns.find((c) => c.key === "adv")?.value ?? null} />}
       </form>
       {(active.length > 0 || q || columns.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -57,7 +63,7 @@ export function FilterBar({ path, q, placeholder, selects, sort, flags = [], col
               href={hrefWithout(path, q, selects, s.name, keepSort.filter(([k]) => k !== s.name))} />
           ))}
           {columns.map((c) => (
-            <Chip key={c.key} label={`${c.label}: ${describeFilter(c.kind, c.value)}`}
+            <Chip key={c.key} label={c.key === "adv" && advList ? `Advanced: ${describeSpec(advList, parseSpec(c.value)) || "no conditions"}` : `${c.label}: ${describeFilter(c.kind, c.value)}`}
               href={hrefWithout(path, q, selects, `f.${c.key}`, keepSort.filter(([k]) => k !== `f.${c.key}`))} />
           ))}
           <Link href={path} className="ml-1 text-muted-foreground hover:text-foreground hover:underline">Clear all</Link>

@@ -216,6 +216,28 @@ the new record's card opens after saving. A sub-basket gets the next free number
   record. Tags are simply `media_link` rows (src/lib/photo-tags.ts, `/api/media/<id>/tags`, `/api/media/targets`);
   you can tag only on records your role may edit, and each tag is in that record's History.
 
+### Advanced filter
+
+**Advanced filter** (next to Show on every list page) finds records with several conditions, like FileMaker's find requests:
+
+- A **request** finds records that match all of its conditions (AND). **Or another request** adds a second set: records
+  that match any request are shown (OR). **Omit records…** takes the records an omit request matches out of the result.
+  Example: (Area is any of A1, T2 · Season between 20 and 25) or (Area S1 · Season 26), omit (Status --).
+- A condition is *field · operator · value*. The fields are every field of the record card (not those hidden at the
+  team's request), **Season** and **Area** (several at once, or a range of seasons), and fields of related records:
+  a basket's locus, pottery readings and objects; a locus's baskets, readings and objects; an object's basket, locus and
+  pottery type; "has images". A related-record condition holds when any related record matches; "is none of" /
+  "does not contain" mean that none of them does (e.g. baskets with no LB reading).
+- Operators by kind: is any of / is none of (a checklist of the values in the list now, with counts), contains,
+  is exactly, starts with, =, ≠, at least, at most, between, on / before / after, yes / no, is empty. Locus, feature
+  and basket numbers are typed as in the column filters ("L411, L412", "14/W1/L411", "52530..52560").
+- The window counts the matching records while you build the filter. It works together with the search box, the
+  Season / Area selects and the column filters (all must match).
+- The filter is one address parameter, `f.adv=` (JSON), handled like a column filter, so Excel, Print cards, paging,
+  sorting and previous / next on records follow it, and a filtered list can be bookmarked or shared. It is shown as a
+  chip ("Advanced: …"); × removes it. Fields and operators come only from the catalog in `src/lib/adv-filter.ts`
+  (SQL in `src/lib/adv-sql.ts`); values are always query parameters. Counts and checklists: `/api/adv-filter`.
+
 ### Excel export and printed cards
 
 - **Excel** (every list page, every signed-in user): the list as it is filtered and sorted now — search, season, area,
