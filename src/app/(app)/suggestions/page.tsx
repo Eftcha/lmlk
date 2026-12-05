@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, ThumbsUp } from "lucide-react";
+import { ArrowUpRight, ListTodo, ThumbsUp } from "lucide-react";
 import { Badge, Empty, PageHeader, Skeleton } from "@/components/app-ui";
 import { SuggestDialog } from "@/components/suggest-dialog";
 import { requireUser } from "@/lib/auth";
@@ -11,6 +11,7 @@ import { listSuggestions, suggestionCounts, VIEWS, type Suggestion, type View } 
 import { cn } from "@/lib/utils";
 import { toggleVote } from "./actions";
 import { AnswerForm } from "./answer-form";
+import { TodoButton } from "./todo-button";
 
 export const metadata: Metadata = { title: "Suggestions" };
 
@@ -90,7 +91,7 @@ const day = (v: string | null) =>
 function Item({ s, isAdmin }: { s: Suggestion; isAdmin: boolean }) {
   const status = isStatus(s.status) ? s.status : "new";
   return (
-    <li className="flex gap-3 rounded-xl border bg-card p-4 shadow-xs sm:gap-4">
+    <li id={`s-${s.id}`} className="flex scroll-mt-20 gap-3 rounded-xl border bg-card p-4 shadow-xs target:ring-2 target:ring-primary sm:gap-4">
       <form action={toggleVote} className="shrink-0">
         <input type="hidden" name="id" value={s.id} />
         <button
@@ -127,7 +128,20 @@ function Item({ s, isAdmin }: { s: Suggestion; isAdmin: boolean }) {
             <p className="whitespace-pre-wrap">{s.reply}</p>
           </div>
         )}
-        {isAdmin && <AnswerForm id={s.id} status={status} reply={s.reply ?? ""} title={s.title} />}
+        {isAdmin && (
+          <div className="flex flex-wrap items-start gap-2">
+            <AnswerForm id={s.id} status={status} reply={s.reply ?? ""} title={s.title} />
+            {s.github_issue ? (
+              <a href={s.github_issue_url ?? undefined} target="_blank" rel="noreferrer"
+                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary underline-offset-2 hover:underline"
+                title="Only admins see this link">
+                <ListTodo className="size-4" /> GitHub issue #{s.github_issue}<ArrowUpRight className="size-3" />
+              </a>
+            ) : (
+              <TodoButton id={s.id} title={s.title} />
+            )}
+          </div>
+        )}
       </div>
     </li>
   );

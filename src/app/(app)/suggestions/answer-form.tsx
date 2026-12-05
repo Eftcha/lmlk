@@ -28,7 +28,7 @@ export function AnswerForm({ id, status, reply, title }: { id: string; status: S
     );
   }
   return (
-    <div className="space-y-3 rounded-lg border border-dashed p-3">
+    <div className="w-full space-y-3 rounded-lg border border-dashed p-3">
       <form action={action} className="space-y-3">
         <input type="hidden" name="id" value={id} />
         <fieldset className="flex flex-wrap gap-1.5">

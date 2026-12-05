@@ -253,6 +253,8 @@ Railway runs three services: the app (from GitHub), **MySQL**, and a **Bucket** 
    | `S3_REGION` | `${{Bucket.REGION}}` |
    | `S3_ACCESS_KEY_ID` | `${{Bucket.ACCESS_KEY_ID}}` |
    | `S3_SECRET_ACCESS_KEY` | `${{Bucket.SECRET_ACCESS_KEY}}` |
+   | `GITHUB_TOKEN` | optional: lets admins turn a suggestion into a GitHub issue ("ToDo"). GitHub → Settings → Developer settings → Fine-grained tokens: only the code repository, permission "Issues: Read and write" |
+   | `GITHUB_REPO` | optional: where those issues go, `owner/name` (default `Eftcha/lmlk`) |
 
    Never set `ALLOW_DEV_LOGIN` on Railway. If the first deploy failed because these were not set yet,
    press **Deploy** (or **Redeploy**) on the web service once they are.

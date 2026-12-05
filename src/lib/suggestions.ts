@@ -8,6 +8,7 @@ export type Suggestion = {
   id: string; kind: string; title: string; details: string | null; page_path: string | null;
   status: string; reply: string | null; replied_at: string | null; replier: string | null;
   created_at: string; author: string; author_id: string; votes: number; mine: boolean;
+  github_issue: number | null; github_issue_url: string | null; // admins only (migration 0007)
 };
 
 export const VIEWS = ["open", "done", "not_now", "mine", "all"] as const;
@@ -26,7 +27,7 @@ export async function listSuggestions(userId: string, view: View, order: "votes"
   if (view === "mine") params.push(userId);
   const [rows] = await db().query<RowDataPacket[]>(
     `SELECT s.id, s.kind, s.title, s.details, s.page_path, s.status, s.reply, s.replied_at, s.created_at,
-            a.display_name author, a.id author_id, r.display_name replier,
+            s.github_issue, s.github_issue_url, a.display_name author, a.id author_id, r.display_name replier,
             (SELECT COUNT(*) FROM suggestion_vote v WHERE v.suggestion_id = s.id) votes,
             EXISTS (SELECT 1 FROM suggestion_vote v WHERE v.suggestion_id = s.id AND v.user_id = ?) mine
        FROM suggestion s
