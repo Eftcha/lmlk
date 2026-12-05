@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { AdvancedFilter } from "@/components/advanced-filter";
+import { SavedFilters } from "@/components/saved-filters";
 import { buttonVariants } from "@/components/ui/button";
 import { describeSpec, isAdvList, parseSpec } from "@/lib/adv-filter";
 import { describeFilter, type FilterKind } from "@/lib/col-filters";
@@ -34,7 +35,8 @@ export function FilterBar({ path, q, placeholder, selects, sort, flags = [], col
   const keepSort = [...Object.entries(sort ?? {}).filter(([, v]) => v), ...onFlags.map((f) => [f.name, "1"]), ...colPairs] as [string, string][];
   return (
     <div className="space-y-2">
-      <form action={path} className="flex flex-wrap items-end gap-2">
+      {/* keyed on its values: after an in-app jump (a chip, a saved filter) the boxes show the new values, not the old ones */}
+      <form key={[q ?? "", ...selects.map((s) => s.value ?? "")].join("|")} action={path} className="flex flex-wrap items-end gap-2">
         {keepSort.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <label className="relative min-w-52 flex-1">
           <span className="sr-only">Search</span>
@@ -54,6 +56,7 @@ export function FilterBar({ path, q, placeholder, selects, sort, flags = [], col
         ))}
         <button className={buttonVariants()}>Show</button>
         {advList && <AdvancedFilter list={advList} value={columns.find((c) => c.key === "adv")?.value ?? null} />}
+        {advList && <SavedFilters list={advList} path={path} />}
       </form>
       {(active.length > 0 || q || columns.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">

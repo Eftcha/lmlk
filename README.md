@@ -238,6 +238,21 @@ the new record's card opens after saving. A sub-basket gets the next free number
   chip ("Advanced: …"); × removes it. Fields and operators come only from the catalog in `src/lib/adv-filter.ts`
   (SQL in `src/lib/adv-sql.ts`); values are always query parameters. Counts and checklists: `/api/adv-filter`.
 
+### Saved filters
+
+**Saved filters** (next to Advanced filter on every list page) keeps each person's named filters for that list:
+
+- **Save the filter you have now** stores the search, Season / Area and the list's other selects and yes/no flags,
+  column filters, the advanced filter and the sort (not the page number) under a name. Saving under a name already used
+  on that list (ignoring case) replaces that filter.
+- Click a saved filter to open it. The one that is open now is ticked, and its name shows on the button.
+  ✎ renames, 🗑 deletes (after a confirmation).
+- Saved filters are private: everyone sees only their own, on each list separately (every signed-in role may save
+  them). They are removed with the person's account.
+- Table `saved_filter` (migration 0008), one row per filter, with the filter as a normalized query string
+  (`src/lib/saved-filter-query.ts`). Actions in `src/app/saved-filter-actions.ts` (at most 100 filters per list per
+  person); menu in `src/components/saved-filters.tsx` and `saved-filters-menu.tsx`.
+
 ### Excel export and printed cards
 
 - **Excel** (every list page, every signed-in user): the list as it is filtered and sorted now — search, season, area,
