@@ -25,13 +25,16 @@ export function RecordShell({ entity, id, version, crumbs, title, badges, action
   const shownFacts = facts.filter(([, v]) => v !== null && v !== undefined && v !== "");
   // No images: no Images tab, unless this user may add some.
   const shownTabs = photos.length ? tabs : tabs.filter((t) => t.key !== "images" || t.keep);
+  // The first crumb is the whole list (/loci, /baskets …): "All loci", so it is not taken for the filtered list
+  // the record was opened from (the pager's "Filtered loci list").
+  const shownCrumbs = crumbs.map((c, i) => (i === 0 && c.href && !c.href.includes("?") ? { ...c, label: `All ${c.label.toLowerCase()}` } : c));
   return (
     <RecordEditProvider entity={entity} id={id} version={version}>
       <Suspense fallback={null}><RecentTracker kind={entity} label={typeof title === "string" ? title : undefined} /></Suspense>
       <div className="space-y-5">
         <header className="z-10 -mx-4 border-b bg-background/90 px-4 pb-3 backdrop-blur sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:-mt-6 lg:pt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <Crumbs items={crumbs} />
+            <Crumbs items={shownCrumbs} />
             {pager}
           </div>
           <div className="mt-1.5 flex flex-wrap items-start justify-between gap-3">

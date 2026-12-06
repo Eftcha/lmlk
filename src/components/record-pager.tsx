@@ -17,6 +17,15 @@ export type PagerProps = {
   backHref?: string;
 };
 
+const NOT_FILTERS = new Set(["sort", "dir", "page"]);
+/** Does this list address narrow the list (search, season, area, column or advanced filter …)? */
+function isFiltered(href: string): boolean {
+  const i = href.indexOf("?");
+  if (i < 0) return false;
+  for (const [k, v] of new URLSearchParams(href.slice(i + 1))) if (v && !NOT_FILTERS.has(k)) return true;
+  return false;
+}
+
 /** Typing in a field, or an open dialog or image viewer, keeps the arrow keys for itself. */
 function keysBelongElsewhere(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return true;
@@ -29,8 +38,10 @@ function keysBelongElsewhere(e: KeyboardEvent): boolean {
  * "‹ 3 / 12 ›" in a record's header: move to the previous or next record of the same list without going back.
  * The ← and → keys do the same. The open tab (#baskets …) is kept.
  */
-export function RecordPager({ label, pos, total, prev, next, backHref }: PagerProps) {
+export function RecordPager({ label: given, pos, total, prev, next, backHref }: PagerProps) {
   const router = useRouter();
+  // "Loci list" → "Filtered loci list" when the list it came from had a search or filter (not only a sort).
+  const label = backHref && given.endsWith(" list") && isFiltered(backHref) ? `Filtered ${given[0].toLowerCase()}${given.slice(1)}` : given;
   const go = (href: string) => router.push(href + window.location.hash, { scroll: false });
 
   useEffect(() => {
