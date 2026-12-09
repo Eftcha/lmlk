@@ -1,7 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { advField, type ListKey } from "@/lib/adv-filter";
-import { advWhere } from "@/lib/adv-sql";
+import { advContextWhere, advWhere } from "@/lib/adv-sql";
 import { EMPTY_VALUE, type FilterKind } from "@/lib/col-filters";
 import { db } from "@/lib/db";
 import { basketTarget, featureTarget, locusTarget, objectTarget, type MentionTarget } from "@/lib/mentions";
@@ -383,11 +383,14 @@ export async function advCount(name: ListName, p: ListParams, raw: string): Prom
 /**
  * The values of an advanced-filter field across the list as it is filtered now (except by the advanced filter
  * itself), with how many records have each: the checklist of "is any of". Related records count their parent once.
+ * With `ctx` (the filter being built and the position of the condition being edited), only among the records that
+ * the filter's other conditions leave possible (see advContextWhere).
  */
-export async function advValues(name: ListName, key: string, p: ListParams): Promise<{ v: string | null; n: number }[] | null> {
+export async function advValues(name: ListName, key: string, p: ListParams, ctx?: { spec: string; at: string }):
+  Promise<{ v: string | null; n: number }[] | null> {
   const d = LISTS[name], f = advField(name as ListKey, key);
   if (!f || f.type !== "list") return null;
-  const w = whereOf(name, p, "adv").filter(([s]) => s);
+  const w = [...whereOf(name, p, "adv"), ...(ctx ? advContextWhere(name, ctx.spec, ctx.at, MATCHERS) : [])].filter(([s]) => s);
   const clause = w.length ? `WHERE ${w.map(([s]) => `(${s})`).join(" AND ")}` : "";
   const from = f.rel ? `${d.from} JOIN (${f.rel.from}) ON ${f.rel.on}` : d.from;
   const count = f.rel ? `COUNT(DISTINCT ${d.id})` : "COUNT(*)";
