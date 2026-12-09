@@ -22,11 +22,12 @@ npm run dev                      # http://localhost:3000
 
 ### Local MySQL on this PC
 
-A portable MySQL 8.4 lives outside the repo in `..\.mysql-local\` (port 3307, reachable only from this PC).
+The code lives in `C:\Work\TellBook`; the data folders stay in `C:\MA\Azekah\Azekah 2026`.
+A portable MySQL 8.4 lives there in `C:\MA\Azekah\Azekah 2026\.mysql-local\` (port 3307, reachable only from this PC).
 Start it in its own PowerShell window and leave that window open while you work; Ctrl+C stops it:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "..\.mysql-local\start-mysql.ps1"
+powershell -ExecutionPolicy Bypass -File "C:\MA\Azekah\Azekah 2026\.mysql-local\start-mysql.ps1"
 ```
 
 `.env.local` already points at it (database `azekah`). Deleting the `.mysql-local` folder removes MySQL and its data completely.
@@ -63,11 +64,11 @@ For testing on a developer PC only, `ALLOW_DEV_LOGIN=true` in `.env.local` enabl
 
 ## Import the FileMaker data
 
-Needs Python 3 and the export in `..\FileMaker\FM2026\Full Export\`. The load **replaces** all
+Needs Python 3 and the export in `C:\MA\Azekah\Azekah 2026\FileMaker\FM2026\Full Export\` (give that folder to `db:build-import`, see below). The load **replaces** all
 excavation data in the database that `DATABASE_URL` points to, in one transaction.
 
 ```powershell
-npm run db:build-import    # FileMaker export -> db/out/import.sql + review/import-issues.csv
+npm run db:build-import -- "C:\MA\Azekah\Azekah 2026\FileMaker\FM2026\Full Export"    # FileMaker export -> db/out/import.sql + review/import-issues.csv
 npm run db:load            # loads db/out/import.sql
 ```
 
@@ -78,8 +79,8 @@ To check every link after a load, run `db/verify_import.sql` in a MySQL client; 
 1. In FileMaker (on a copy of the database), add the script from `db/filemaker/`:
    `python -I db/filemaker/make_export_script.py`, then
    `powershell -STA -ExecutionPolicy Bypass -File db\filemaker\copy-to-clipboard.ps1`, and paste it into
-   Script Workspace. Running it saves every image to `FileMaker\FM2026\Container Export\`.
-2. `npm run db:import-images` stores the files in `MEDIA_DIR` (default `..\media-store`), makes web-size and
+   Script Workspace. Running it saves every image to `C:\MA\Azekah\Azekah 2026\FileMaker\FM2026\Container Export\`.
+2. `npm run db:import-images -- "C:\MA\Azekah\Azekah 2026\FileMaker\FM2026\Container Export"` stores the files in `MEDIA_DIR` (`.env.local`: `C:\MA\Azekah\Azekah 2026\media-store`), makes web-size and
    thumbnail copies (BMP/WMF are converted with Windows' own image tools first), and links them to the records.
    Run it again after every `npm run db:load`; files already processed are skipped.
 3. Open any locus, feature, basket or object to see its images.
@@ -297,7 +298,7 @@ Railway runs three services: the app (from GitHub), **MySQL**, and a **Bucket** 
    press **Deploy** (or **Redeploy**) on the web service once they are.
 5. In the Google console → the OAuth client → add the redirect URI `https://<the generated domain>/auth/google/callback`.
 6. Wait for the deploy to finish (it creates the empty tables), then copy the data from this PC.
-   Create `azekah-web\.env.railway` (never committed) with:
+   Create `C:\Work\TellBook\.env.railway` (never committed) with:
    ```
    RAILWAY_DATABASE_URL=<MySQL service → Variables → MYSQL_PUBLIC_URL>
    S3_BUCKET=<Bucket → Credentials: bucket name>
