@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronsUpDown, LogOut, MessagesSquare, Server, Users } from "lucide-react";
+import { ChevronsUpDown, LogOut, MessagesSquare, Server, ShieldCheck, Users } from "lucide-react";
 import { signOut } from "@/app/auth-actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -40,6 +40,9 @@ export function UserMenuClient({ compact, name, email, role }: { compact: boolea
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/suggestions"><MessagesSquare /> Suggestions</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/admin/rights"><ShieldCheck /> Role rights</Link>
         </DropdownMenuItem>
         {role === "admin" && (
           <>

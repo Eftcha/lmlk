@@ -17,7 +17,7 @@ async function run(entity: Entity, id: string, mediaId: string, act: (u: Awaited
   if (!ENTITIES.includes(entity) || !isUuid(id) || !isUuid(mediaId)) return { ok: false, error: "Unknown image." };
   let user;
   try {
-    user = await requirePermission("edit", entity);
+    user = await requirePermission("edit", entity, id);
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

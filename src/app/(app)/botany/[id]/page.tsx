@@ -40,7 +40,7 @@ async function Sample({ params }: { params: PageProps<"/botany/[id]">["params"] 
         {a.sample_type ? <Badge tone="primary">{String(a.sample_type)}</Badge> : null}
         {Number(a.c14_relevant) ? <Badge tone="green">C14 relevant</Badge> : null}
       </>}
-      actions={<>{can(user.role, "edit", "archaeobotany") && <AddPhotos entity="archaeobotany" id={id} compact />}<EditButton entity="archaeobotany" href={editHref("archaeobotany", id)} /></>}
+      actions={<>{can(user, "edit", "archaeobotany", (a.area_code as string | null) ?? null) && <AddPhotos entity="archaeobotany" id={id} compact />}<EditButton entity="archaeobotany" href={editHref("archaeobotany", id)} area={(a.area_code as string | null) ?? null} /></>}
       facts={[
         ["Basket", <A key="b" preview href={href.basket(String(a.basket_no), Number(a.basket_dup))}>{String(a.basket_no)}</A>],
         ["Locus", a.locus_code ? <A preview href={hrefForCode(String(a.locus_code))}>{String(a.locus_code)}</A> : null],
@@ -59,11 +59,11 @@ async function Sample({ params }: { params: PageProps<"/botany/[id]">["params"] 
                   <KV items={Object.entries(snap).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), <span key={k} className={changed(k) ? "text-amber-700 dark:text-amber-400" : ""}>{v}{changed(k) ? " (changed since)" : ""}</span>])} />
                 </Section>
               )}
-              <RecordSections entity="archaeobotany" row={a} ctx={{ season: (a.season_code as number) ?? null, area: (a.area_code as string) ?? null }} editable={can(user.role, "edit", "archaeobotany")} />
+              <RecordSections entity="archaeobotany" row={a} ctx={{ season: (a.season_code as number) ?? null, area: (a.area_code as string) ?? null }} editable={can(user, "edit", "archaeobotany", (a.area_code as string | null) ?? null)} />
             </>
           ),
         },
-        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "archaeobotany"), content: <ImagesPanel photos={photos} entity="archaeobotany" id={id} editable={can(user.role, "edit", "archaeobotany")} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user, "edit", "archaeobotany", (a.area_code as string | null) ?? null), content: <ImagesPanel photos={photos} entity="archaeobotany" id={id} editable={can(user, "edit", "archaeobotany", (a.area_code as string | null) ?? null)} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="archaeobotany" id={id} /></Section> },
       ]}
     />

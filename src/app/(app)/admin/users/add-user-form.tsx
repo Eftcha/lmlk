@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { addUser, type AddState } from "./actions";
 import { ROLE_LABEL, ROLES } from "@/lib/permissions";
@@ -28,6 +29,7 @@ export function AddUserForm() {
       {state?.error && <p role="alert" className="text-sm text-red-600 sm:col-span-4">{state.error}</p>}
       <ul className="text-xs text-muted-foreground sm:col-span-4">
         {ROLES.map((r) => <li key={r}>{ROLE_LABEL[r]}</li>)}
+        <li>The exact rights of each role are on the <Link href="/admin/rights" className="underline">Role rights</Link> page.</li>
       </ul>
     </form>
   );

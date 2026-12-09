@@ -37,14 +37,31 @@ powershell -ExecutionPolicy Bypass -File "C:\MA\Azekah\Azekah 2026\.mysql-local\
 Every page needs a signed-in team member; there are no passwords. An admin puts each person's
 Google email on the team list (**Team** in the header, `/admin/users`) with a role:
 
-| Role | Can |
+| Role | Can (as first set up; an admin can change this on **Role rights**) |
 |---|---|
-| admin | everything, including the team list |
-| supervisor | create and edit loci, features, baskets, objects, botany samples |
-| registrar | create and edit objects, botany samples and pottery types; edit baskets |
+| admin | everything, including the team list and role rights (cannot be limited) |
+| supervisor | add, change and delete loci, features, baskets, objects; add and change botany samples |
+| registrar | add, change and delete objects; add and change botany samples and pottery types; change baskets |
 | viewer | look only |
 
-The rules live in `src/lib/permissions.ts`; buttons and the server checks both follow them.
+### Managing permissions
+
+- **Role rights** (account menu, `/admin/rights`): a grid of record types × roles with three ticks each:
+  **Add**, **Change** (includes images, pottery readings, levels, relations) and **Delete** (loci, features,
+  baskets, objects only). Admins tick and save; everyone else sees it read-only, so they know what their role may do.
+  Stored in table `role_permission` (migration 0009); admins are not in it, they may always do everything.
+- **Areas** (Team page, per person): tick the areas someone may change records in; none ticked = all areas. In other
+  areas they can only look: no Add/Edit/Delete buttons, and the server refuses changes ("You can change records only
+  in your own area (S1)…"). Objects and botany samples follow their basket's area; pottery types have no area.
+  Stored in `user_area`.
+- **Team page extras**: a summary (how many people per role, access off, limited to areas, removed) and **Remove**.
+  Someone who never entered or changed anything is deleted completely; anyone else moves to the **Removed** list
+  (`app_user.removed_at`, access off) so History keeps their name, and **Bring back** returns them with access off.
+- Role, access, area and role-rights changes are written to `change_log` (entity `app_user` / `role_rights`).
+- In code: `can(user, action, entity, area?)` in `src/lib/permissions.ts`; the signed-in user carries their role's
+  rights and areas (`src/lib/auth.ts`), and `requirePermission(action, entity, recordId)` looks up the record's area
+  (`src/lib/record-area.ts`).
+
 Switching a person's access off signs them out on every device; "sign out everywhere" does that for a lost tablet.
 
 **Set up Google sign-in (once per address the app runs at):**
@@ -183,7 +200,7 @@ the new record's card opens after saving. A sub-basket gets the next free number
 - Pottery reading (basket), levels (basket), elevations (feature): **Edit** turns the table into rows to fill in (+ Add row, bin, Save).
 - Stratigraphy (locus, feature): add a relation (above, below, abuts…) to L412, F506, 13/W1/L412, or text such as "bulk";
   × removes one. Relations recorded on other records that point here are shown beside them.
-- **Delete** (locus, feature, basket, object; roles that may create them): asks "Are you sure?", and refuses while
+- **Delete** (locus, feature, basket, object; roles with the Delete right, in their own areas): asks "Are you sure?", and refuses while
   something still depends on the record (its baskets, objects, sub-baskets, relations recorded on others…). The whole
   deleted row is kept in the change history. Every change above is in the record's History.
 - Fields taken off the screens at the team's request (data kept in the database): locus Context, Levels as written,
@@ -205,8 +222,8 @@ the new record's card opens after saving. A sub-basket gets the next free number
   first); the first image is the one on lists and printed cards. The bin offers **Remove from here** (off this record
   only; it stays on its other records) or **Delete everywhere**. Every add, move and removal is in the record's History.
 - **Delete an image** (viewer: **Delete** under the image, or the bin on the Images tab): the image disappears from
-  every record it is on, and each of those records' History says "deleted …". Only for someone whose role may edit
-  all of those records (a supervisor cannot delete an image that is also on a pottery type; they can remove it from
+  every record it is on, and each of those records' History says "deleted …". Only for someone who may change
+  all of those records (role and areas) (a supervisor cannot delete an image that is also on a pottery type; they can remove it from
   their own record). It is marked deleted (`media.deleted_at`), not erased: the files stay in storage, so an admin can
   bring it back in the database.
 - The upload route is left out of `src/proxy.ts` (the proxy would cut request bodies at 10 MB) and checks sign-in itself.

@@ -65,10 +65,10 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
         <DupNotice dup={dup} copies={Number(o.copies)} what="Object" />
       </>}
       actions={<>
-        {can(user.role, "edit", "object") && <AddPhotos entity="object" id={id} compact />}
+        {can(user, "edit", "object", ctx.area) && <AddPhotos entity="object" id={id} compact />}
         <PrintButton kind="object" id={id} />
-        <EditButton entity="object" href={editHref("object", id)} />
-        {can(user.role, "create", "object") && <DeleteButton kind="object" id={id} name={`object ${objectNo}`} />}
+        <EditButton entity="object" href={editHref("object", id)} area={ctx.area} />
+        {can(user, "delete", "object", ctx.area) && <DeleteButton kind="object" id={id} name={`object ${objectNo}`} />}
       </>}
       facts={[
         ["Basket", o.basket_no ? <A preview href={href.basket(String(o.basket_no), Number(o.basket_dup))}>{String(o.basket_no)}</A> : <span className="text-amber-700 dark:text-amber-400">not found</span>],
@@ -80,7 +80,7 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
       ]}
       photos={photos}
       tabs={[
-        { key: "details", label: "Details", content: <RecordSections entity="object" row={o} ctx={ctx} editable={can(user.role, "edit", "object")} /> },
+        { key: "details", label: "Details", content: <RecordSections entity="object" row={o} ctx={ctx} editable={can(user, "edit", "object", ctx.area)} /> },
         ...(joins.length ? [{
           key: "joins", label: "Joins", count: joins.length, content: (
             <Section title="Joins with fragments from other baskets">
@@ -93,7 +93,7 @@ async function ObjectRecord({ params, searchParams }: Pick<P, "params" | "search
             </Section>
           ),
         }] : []),
-        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "object"), content: <ImagesPanel photos={photos} entity="object" id={id} editable={can(user.role, "edit", "object")} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user, "edit", "object", ctx.area), content: <ImagesPanel photos={photos} entity="object" id={id} editable={can(user, "edit", "object", ctx.area)} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="object" id={id} /></Section> },
       ]}
     />

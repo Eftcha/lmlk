@@ -15,9 +15,10 @@ import type { Entity } from "@/lib/permissions";
 export type ChildResult = { ok: true } | { ok: false; error: string };
 type Row = RowDataPacket & Record<string, unknown>;
 
-async function allowed(entity: Entity): Promise<User | string> {
+/** May the signed-in person change this record (role and area)? The person, or the reason why not. */
+async function allowed(entity: Entity, id: string): Promise<User | string> {
   try {
-    return await requirePermission("edit", entity);
+    return await requirePermission("edit", entity, isUuid(id) ? id : undefined);
   } catch (e) {
     return (e as Error).message;
   }
@@ -31,7 +32,7 @@ async function logChange(conn: { query: (sql: string, args: unknown[]) => Promis
 
 // ------------------------------------------------------------------ pottery reading (basket)
 export async function saveReadings(basketId: string, rows: Record<string, string>[]): Promise<ChildResult> {
-  const user = await allowed("basket");
+  const user = await allowed("basket", basketId);
   if (typeof user === "string") return { ok: false, error: user };
   if (!isUuid(basketId)) return { ok: false, error: "Unknown basket." };
   const clean: [string | null, number | null][] = [];
@@ -74,7 +75,7 @@ export async function saveReadings(basketId: string, rows: Record<string, string
  * lower level: what the summary and the lists show.
  */
 export async function saveBasketLevels(basketId: string, rows: Record<string, string>[]): Promise<ChildResult> {
-  const user = await allowed("basket");
+  const user = await allowed("basket", basketId);
   if (typeof user === "string") return { ok: false, error: user };
   if (!isUuid(basketId)) return { ok: false, error: "Unknown basket." };
   if (!Array.isArray(rows) || rows.length > 100) return { ok: false, error: "Too many rows." };
@@ -124,7 +125,7 @@ export async function saveBasketLevels(basketId: string, rows: Record<string, st
 
 // ------------------------------------------------------------------ elevations (feature)
 export async function saveElevations(featureId: string, rows: Record<string, string>[]): Promise<ChildResult> {
-  const user = await allowed("feature");
+  const user = await allowed("feature", featureId);
   if (typeof user === "string") return { ok: false, error: user };
   if (!isUuid(featureId)) return { ok: false, error: "Unknown feature." };
   const clean: [string | null, string | null][] = [];
@@ -188,7 +189,7 @@ async function resolveTarget(text: string, season: number, area: string): Promis
 }
 
 export async function addRelation(kind: "locus" | "feature", id: string, relation: string, target: string, uncertain: boolean): Promise<ChildResult> {
-  const user = await allowed(kind);
+  const user = await allowed(kind, id);
   if (typeof user === "string") return { ok: false, error: user };
   if (!isUuid(id) || !RELATIONS.includes(relation)) return { ok: false, error: "Choose a relation." };
   const [[me]] = await db().query<Row[]>(`SELECT id, code, season_code, area_code FROM ${kind} WHERE id = ?`, [id]);
@@ -211,7 +212,7 @@ export async function addRelation(kind: "locus" | "feature", id: string, relatio
 }
 
 export async function removeRelation(kind: "locus" | "feature", relationId: string): Promise<ChildResult> {
-  const user = await allowed(kind);
+  let user = await allowed(kind, "");
   if (typeof user === "string") return { ok: false, error: user };
   if (!isUuid(relationId)) return { ok: false, error: "Unknown relation." };
   const [[r]] = await db().query<Row[]>(
@@ -219,6 +220,8 @@ export async function removeRelation(kind: "locus" | "feature", relationId: stri
        LEFT JOIN locus l ON r.to_kind = 'locus' AND l.id = r.to_id LEFT JOIN feature f ON r.to_kind = 'feature' AND f.id = r.to_id
       WHERE r.id = ? AND r.from_kind = ? AND r.deleted_at IS NULL`, [relationId, kind]);
   if (!r) return { ok: false, error: "This relation was already removed." };
+  user = await allowed(kind, String(r.from_id)); // the record's area
+  if (typeof user === "string") return { ok: false, error: user };
   await db().query("UPDATE strat_relation SET deleted_at = CURRENT_TIMESTAMP(3) WHERE id = ?", [relationId]);
   await logChange(db(), kind, String(r.from_id), "stratigraphy", `${String(r.relation).replace("_", " ")} ${String(r.target ?? r.raw_text ?? "").replace(/^AZK\//, "")}`, "", user);
   refresh();

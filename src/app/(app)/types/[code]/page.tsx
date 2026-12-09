@@ -33,11 +33,11 @@ async function TypeRecord({ params }: { params: PageProps<"/types/[code]">["para
         {t.vessel_class ? <Badge tone="primary">{String(t.vessel_class)}</Badge> : null}
         {t.period ? <Badge>{String(t.period)}</Badge> : null}
       </>}
-      actions={<>{can(user.role, "edit", "pottery_type") && <AddPhotos entity="pottery_type" id={id} compact />}<EditButton entity="pottery_type" href={editHref("pottery_type", id)} /></>}
+      actions={<>{can(user, "edit", "pottery_type") && <AddPhotos entity="pottery_type" id={id} compact />}<EditButton entity="pottery_type" href={editHref("pottery_type", id)} /></>}
       facts={[["Class", t.vessel_class as string], ["General type", t.general_type as string], ["Period", t.period as string], ["Objects", objects.length]]}
       photos={photos}
       tabs={[
-        { key: "details", label: "Details", content: <RecordSections entity="pottery_type" row={t} ctx={{ season: null, area: null }} editable={can(user.role, "edit", "pottery_type")} /> },
+        { key: "details", label: "Details", content: <RecordSections entity="pottery_type" row={t} ctx={{ season: null, area: null }} editable={can(user, "edit", "pottery_type")} /> },
         {
           key: "objects", label: "Objects", count: objects.length, content: (
             <Section title="Objects of this type">
@@ -50,7 +50,7 @@ async function TypeRecord({ params }: { params: PageProps<"/types/[code]">["para
             </Section>
           ),
         },
-        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "pottery_type"), content: <ImagesPanel photos={photos} entity="pottery_type" id={id} editable={can(user.role, "edit", "pottery_type")} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user, "edit", "pottery_type"), content: <ImagesPanel photos={photos} entity="pottery_type" id={id} editable={can(user, "edit", "pottery_type")} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="pottery_type" id={id} /></Section> },
       ]}
     />

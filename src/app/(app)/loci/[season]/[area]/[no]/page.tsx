@@ -63,12 +63,12 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
         ) : null}
       </>}
       actions={<>
-        {can(user.role, "edit", "locus") && <AddPhotos entity="locus" id={id} compact />}
+        {can(user, "edit", "locus", a) && <AddPhotos entity="locus" id={id} compact />}
         <PrintButton kind="locus" id={id} />
-        <NewButton entity="basket" href={`/new/basket?locus=${id}`}>Basket</NewButton>
-        <NewButton entity="feature" href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton>
-        <EditButton entity="locus" href={editHref("locus", id)} />
-        {can(user.role, "create", "locus") && <DeleteButton kind="locus" id={id} name={`locus ${String(l.code).replace(/^AZK\//, "")}`} />}
+        <NewButton entity="basket" area={a} href={`/new/basket?locus=${id}`}>Basket</NewButton>
+        <NewButton entity="feature" area={a} href={`/new/feature?locus=${id}`}>Feature dug as this</NewButton>
+        <EditButton entity="locus" href={editHref("locus", id)} area={a} />
+        {can(user, "delete", "locus", a) && <DeleteButton kind="locus" id={id} name={`locus ${String(l.code).replace(/^AZK\//, "")}`} />}
       </>}
       facts={[
         ["Square", l.square as string],
@@ -80,8 +80,8 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
       ]}
       photos={photos}
       tabs={[
-        { key: "details", label: "Details", content: <RecordSections entity="locus" row={l} ctx={ctx} editable={can(user.role, "edit", "locus")} /> },
-        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="locus" id={id} editable={can(user.role, "edit", "locus")} /> },
+        { key: "details", label: "Details", content: <RecordSections entity="locus" row={l} ctx={ctx} editable={can(user, "edit", "locus", a)} /> },
+        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="locus" id={id} editable={can(user, "edit", "locus", a)} /> },
         {
           key: "baskets", label: "Baskets", count: baskets.length, wide: true, content: (
             <Section title="Baskets" aside={`${baskets.length}`}>
@@ -114,7 +114,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
             </Section>
           ),
         },
-        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "locus"), content: <ImagesPanel photos={photos} entity="locus" id={id} editable={can(user.role, "edit", "locus")} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user, "edit", "locus", a), content: <ImagesPanel photos={photos} entity="locus" id={id} editable={can(user, "edit", "locus", a)} /> },
         ...(features.length || botany.length ? [{
           key: "related", label: "Features & samples", count: features.length + botany.length, content: (
             <>

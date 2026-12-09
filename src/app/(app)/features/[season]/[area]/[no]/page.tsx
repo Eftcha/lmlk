@@ -63,10 +63,10 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
         {f.dug_as_code ? <span className="text-muted-foreground">Dug as <A preview href={hrefForCode(String(f.dug_as_code))}>{String(f.dug_as_code)}</A></span> : null}
       </>}
       actions={<>
-        {can(user.role, "edit", "feature") && <AddPhotos entity="feature" id={id} compact />}
+        {can(user, "edit", "feature", a) && <AddPhotos entity="feature" id={id} compact />}
         <PrintButton kind="feature" id={id} />
-        <EditButton entity="feature" href={editHref("feature", id)} />
-        {can(user.role, "create", "feature") && <DeleteButton kind="feature" id={id} name={`feature ${String(f.code).replace(/^AZK\//, "")}`} />}
+        <EditButton entity="feature" href={editHref("feature", id)} area={a} />
+        {can(user, "delete", "feature", a) && <DeleteButton kind="feature" id={id} name={`feature ${String(f.code).replace(/^AZK\//, "")}`} />}
       </>}
       facts={[
         ["Square", f.square as string],
@@ -78,11 +78,11 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
       ]}
       photos={photos}
       tabs={[
-        { key: "details", label: "Details", content: <RecordSections entity="feature" row={f} ctx={ctx} editable={can(user.role, "edit", "feature")} /> },
+        { key: "details", label: "Details", content: <RecordSections entity="feature" row={f} ctx={ctx} editable={can(user, "edit", "feature", a)} /> },
         {
           key: "elevations", label: "Elevations", count: elevations.length, content: (
             <Section title="Elevations">
-              <RowsEditor canEdit={can(user.role, "edit", "feature")} save={saveElevations.bind(null, id)} addLabel="Add elevation"
+              <RowsEditor canEdit={can(user, "edit", "feature", a)} save={saveElevations.bind(null, id)} addLabel="Add elevation"
                 emptyRow={{ elevation: "", point: "" }}
                 rows={elevations.map((e) => ({ elevation: e.elevation == null ? "" : String(Number(e.elevation)), point: String(e.point_description ?? "") }))}
                 columns={[
@@ -98,8 +98,8 @@ async function Feature({ params, searchParams }: Pick<P, "params" | "searchParam
             </Section>
           ),
         },
-        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="feature" id={id} editable={can(user.role, "edit", "feature")} /> },
-        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "feature"), content: <ImagesPanel photos={photos} entity="feature" id={id} editable={can(user.role, "edit", "feature")} /> },
+        { key: "stratigraphy", label: "Stratigraphy", content: <Stratigraphy kind="feature" id={id} editable={can(user, "edit", "feature", a)} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user, "edit", "feature", a), content: <ImagesPanel photos={photos} entity="feature" id={id} editable={can(user, "edit", "feature", a)} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="feature" id={id} /></Section> },
       ]}
     />

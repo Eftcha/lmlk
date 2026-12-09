@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { ENTITIES, type EntityKey } from "@/lib/entities";
 import { parseField } from "@/lib/field-values";
 import { requirePermission } from "@/lib/auth";
-import type { Entity } from "@/lib/permissions";
+import { can, refusal, type Entity } from "@/lib/permissions";
+import { recordArea } from "@/lib/record-area";
 import { isUuid } from "@/lib/ids";
 import { FEATURE_RANGE, LOCUS_RANGE } from "@/lib/numbering";
 import { href } from "@/lib/urls";
@@ -74,6 +75,11 @@ async function create(form: FormData, entity: Entity, build: (conn: PoolConnecti
     const [[{ v }]] = await conn.query<RowDataPacket[]>("SELECT LAST_INSERT_ID() v");
     const res = await build(conn, Number(v));
     id = res.id;
+    // Area limit (Admin → Team): the new record's area is known only now (typed, or from its locus or basket).
+    if (user.areas.length) {
+      const ar = await recordArea(entity, id, conn);
+      if (!can(user, "create", entity, ar)) throw new Error(refusal(user, "create", entity, ar));
+    }
     target = res.href;
     const table = WITH_AUTHOR[entity];
     if (table) await conn.query(`UPDATE ${table} SET created_by = ?, updated_by = ? WHERE id = ?`, [user.id, user.id, id]);

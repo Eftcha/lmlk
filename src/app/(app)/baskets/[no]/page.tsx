@@ -37,7 +37,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
   const list = readList("baskets", sp);
   const [readings, subs, objects, botany, photos, nb, periods, levels] = await Promise.all([readingsOf(id), subBaskets(id), objectsOfBasket(id), botanyOfBasket(id), photosFor("basket", id),
     list ? listNeighbors("baskets", list.params, id) : b.locus_id ? basketNeighbors(String(b.locus_id), id) : null, readingPeriods(), basketLevelsOf(id)]);
-  const canEdit = can(user.role, "edit", "basket");
+  const canEdit = can(user, "edit", "basket", (b.area_code as string | null) ?? null);
   // Summary: From level = the highest upper level, Level = the lowest lower level (as in the lists); a small
   // marker when several were measured (a sloping surface). Coordinates are on the Levels tab only.
   const lv = (k: "from" | "to") => levels.filter((l) => l.kind === k && l.level != null).map((l) => Number(l.level));
@@ -97,13 +97,13 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         <DupNotice dup={dup} copies={Number(b.copies)} what="Basket" />
       </>}
       actions={<>
-        {can(user.role, "edit", "basket") && <AddPhotos entity="basket" id={id} compact />}
+        {can(user, "edit", "basket", (b.area_code as string | null) ?? null) && <AddPhotos entity="basket" id={id} compact />}
         <PrintButton kind="basket" id={id} />
-        {!b.parent_basket_id && <NewButton entity="basket" href={`/new/basket?parent=${id}`}>Sub-basket</NewButton>}
-        <NewButton entity="object" href={`/new/object?basket=${id}`}>Object</NewButton>
-        <NewButton entity="archaeobotany" href={`/new/sample?basket=${id}`}>Botany sample</NewButton>
-        <EditButton entity="basket" href={editHref("basket", id)} />
-        {can(user.role, "create", "basket") && <DeleteButton kind="basket" id={id} name={`basket ${no}`} />}
+        {!b.parent_basket_id && <NewButton entity="basket" area={(b.area_code as string | null) ?? null} href={`/new/basket?parent=${id}`}>Sub-basket</NewButton>}
+        <NewButton entity="object" area={(b.area_code as string | null) ?? null} href={`/new/object?basket=${id}`}>Object</NewButton>
+        <NewButton entity="archaeobotany" area={(b.area_code as string | null) ?? null} href={`/new/sample?basket=${id}`}>Botany sample</NewButton>
+        <EditButton entity="basket" href={editHref("basket", id)} area={(b.area_code as string | null) ?? null} />
+        {can(user, "delete", "basket", (b.area_code as string | null) ?? null) && <DeleteButton kind="basket" id={id} name={`basket ${no}`} />}
       </>}
       facts={[
         ["Locus", b.locus_code ? <A preview href={locusHref}>{String(b.locus_code)}</A> : <span className="text-amber-700 dark:text-amber-400">not linked ({String(b.legacy_locus_text ?? "empty")})</span>],
@@ -121,7 +121,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         <section className="rounded-xl border bg-card p-4 shadow-xs">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Objects{objects.length ? ` (${objects.length})` : ""}</h2>
-            <NewButton entity="object" href={`/new/object?basket=${id}`}>Object</NewButton>
+            <NewButton entity="object" area={(b.area_code as string | null) ?? null} href={`/new/object?basket=${id}`}>Object</NewButton>
           </div>
           {objects.length ? (
             <ul className="space-y-1.5 text-sm">
@@ -206,7 +206,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
             </Section>
           ),
         }] : []),
-        { key: "images", label: "Images", count: attached, keep: can(user.role, "edit", "basket"), content: <ImagesPanel photos={photos} entity="basket" id={id} editable={can(user.role, "edit", "basket")} /> },
+        { key: "images", label: "Images", count: attached, keep: can(user, "edit", "basket", (b.area_code as string | null) ?? null), content: <ImagesPanel photos={photos} entity="basket" id={id} editable={can(user, "edit", "basket", (b.area_code as string | null) ?? null)} /> },
         { key: "history", label: "History", content: <Section title="Change history"><History entity="basket" id={id} /></Section> },
       ]}
     />

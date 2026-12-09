@@ -42,7 +42,7 @@ async function New({ params, searchParams }: { params: Promise<{ kind: string }>
   const user = await requireUser();
   const entity = ({ locus: "locus", feature: "feature", basket: "basket", object: "object", sample: "archaeobotany", type: "pottery_type" } as const)[kind as "locus"];
   if (!entity) return <NotFound what="Page" />;
-  if (!can(user.role, "create", entity)) {
+  if (!can(user, "create", entity)) {
     return <p className="text-sm text-muted-foreground">Your role ({user.role}) cannot create this kind of record. Ask an admin if you need to.</p>;
   }
   const today = todayIsrael();
