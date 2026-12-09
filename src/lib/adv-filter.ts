@@ -227,6 +227,23 @@ export function cleanSpec(list: ListKey, spec: Spec): Spec {
 
 export const serializeSpec = (spec: Spec): string => JSON.stringify(spec);
 
+/**
+ * What the checklist of condition j of request i depends on, for /api/adv-filter?…&spec=…&at=0.0: that request first
+ * with the condition itself (without its value) first, then only the complete conditions that narrow it (the
+ * request's others; the omit requests; for an omit request also the find requests). The text changes only when the
+ * narrowing does, so ticking values or typing an unfinished condition does not reload the list. Empty when nothing
+ * narrows it.
+ */
+export function checklistContext(list: ListKey, spec: Spec, i: number, j: number): string {
+  const r = spec[i];
+  if (!r?.c[j]) return "";
+  const [fk, op] = r.c[j];
+  const own = cleanSpec(list, [{ c: r.c.filter((_, k) => k !== j) }])[0]?.c ?? [];
+  const rest = cleanSpec(list, spec.filter((x, k) => k !== i && (r.omit || x.omit)));
+  if (!own.length && !rest.length) return "";
+  return serializeSpec([{ ...(r.omit ? { omit: true } : {}), c: [[fk, op], ...own] }, ...rest]);
+}
+
 // ------------------------------------------------------------------ describing it (chips, tooltips)
 function describeCond(list: ListKey, [fk, op, v]: Cond): string {
   const f = advField(list, fk);

@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
-  advField, advFields, cleanSpec, MAX_CONDITIONS, MAX_REQUESTS, opsFor, parseSpec, serializeSpec,
+  advField, advFields, checklistContext, cleanSpec, MAX_CONDITIONS, MAX_REQUESTS, opsFor, parseSpec, serializeSpec,
   type AdvField, type Cond, type ListKey, type Request, type Spec,
 } from "@/lib/adv-filter";
 import { cn } from "@/lib/utils";
@@ -93,7 +93,8 @@ export function AdvancedFilter({ list, value }: { list: ListKey; value: string |
           {draft.map((r, i) => (
             <div key={i}>
               {i > 0 && <p className="py-1 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">{r.omit ? "minus" : "or"}</p>}
-              <RequestBox list={list} index={i} request={r} onChange={(x) => setRequest(i, x)} canRemove={draft.length > 1} />
+              <RequestBox list={list} index={i} request={r} onChange={(x) => setRequest(i, x)} canRemove={draft.length > 1}
+                contextOf={(j) => checklistContext(list, draft, i, j)} />
             </div>
           ))}
           <div className="flex flex-wrap gap-2">
@@ -125,8 +126,10 @@ export function AdvancedFilter({ list, value }: { list: ListKey; value: string |
   );
 }
 
-function RequestBox({ list, index, request, onChange, canRemove }: {
+function RequestBox({ list, index, request, onChange, canRemove, contextOf }: {
   list: ListKey; index: number; request: Request; onChange: (r: Request | null) => void; canRemove: boolean;
+  /** What narrows the checklist of condition j (see checklistContext). */
+  contextOf: (j: number) => string;
 }) {
   const setCond = (i: number, c: Cond | null) =>
     onChange({ ...request, c: c ? request.c.map((x, j) => (j === i ? c : x)) : request.c.filter((_, j) => j !== i) });
@@ -146,7 +149,7 @@ function RequestBox({ list, index, request, onChange, canRemove }: {
       {request.c.map((c, i) => (
         <div key={i}>
           {i > 0 && <p className="pb-1 text-xs text-muted-foreground">and</p>}
-          <CondRow list={list} cond={c} onChange={(x) => setCond(i, x)} canRemove={request.c.length > 1} />
+          <CondRow list={list} cond={c} onChange={(x) => setCond(i, x)} canRemove={request.c.length > 1} context={contextOf(i)} />
         </div>
       ))}
       <Button type="button" variant="ghost" size="sm" disabled={request.c.length >= MAX_CONDITIONS}
@@ -157,7 +160,9 @@ function RequestBox({ list, index, request, onChange, canRemove }: {
   );
 }
 
-function CondRow({ list, cond, onChange, canRemove }: { list: ListKey; cond: Cond; onChange: (c: Cond | null) => void; canRemove: boolean }) {
+function CondRow({ list, cond, onChange, canRemove, context }: {
+  list: ListKey; cond: Cond; onChange: (c: Cond | null) => void; canRemove: boolean; context: string;
+}) {
   const [fk, op, v] = cond;
   const fields = advFields(list);
   const f = advField(list, fk) ?? fields[0];
@@ -189,7 +194,7 @@ function CondRow({ list, cond, onChange, canRemove }: { list: ListKey; cond: Con
           </button>
         )}
       </div>
-      {def.value === "many" && <ManyValues key={f.key} list={list} field={f} value={Array.isArray(v) ? v : []} onChange={(x) => onChange([f.key, def.op, x])} />}
+      {def.value === "many" && <ManyValues key={f.key} list={list} field={f} context={context} value={Array.isArray(v) ? v : []} onChange={(x) => onChange([f.key, def.op, x])} />}
       {f.rel && <p className="text-xs text-muted-foreground">Matches when any of the related records does; “none of” / “does not contain” mean that none of them does.</p>}
     </div>
   );
@@ -226,32 +231,50 @@ function TwoValues({ field, value, onChange }: { field: AdvField; value: string[
   );
 }
 
-/** "is any of" / "is none of": ticked values as chips, and a checklist of the values in the list with counts. */
-function ManyValues({ list, field, value, onChange }: { list: ListKey; field: AdvField; value: string[]; onChange: (v: string[]) => void }) {
+/**
+ * "is any of" / "is none of": ticked values as chips, and a checklist of the values with counts — only those still
+ * possible under the filter's other conditions (`context`, see checklistContext), or every value in the list.
+ */
+function ManyValues({ list, field, value, context, onChange }: {
+  list: ListKey; field: AdvField; value: string[]; context: string; onChange: (v: string[]) => void;
+}) {
   const [openList, setOpenList] = useState(value.length === 0);
+  const [showAll, setShowAll] = useState(false);
   const [values, setValues] = useState<Value[] | null>(null);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [find, setFind] = useState("");
+  const loaded = useRef(false), lastShowAll = useRef(showAll);
+  const query = context !== "" && !showAll ? `&spec=${encodeURIComponent(context)}&at=0.0` : "";
+  // Reloaded (debounced, like the live count) when the other conditions change; at once on "Show all values".
   useEffect(() => {
-    if (!openList || values) return;
+    if (!openList) return;
     let live = true;
-    fetch(`/api/adv-filter?list=${list}&field=${encodeURIComponent(field.key)}&qs=${encodeURIComponent(otherSettings())}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((j) => { if (live) setValues(j.values ?? []); })
-      .catch(() => { if (live) setError(true); });
-    return () => { live = false; };
-  }, [openList, values, list, field.key]);
+    const t = setTimeout(() => {
+      fetch(`/api/adv-filter?list=${list}&field=${encodeURIComponent(field.key)}&qs=${encodeURIComponent(otherSettings())}${query}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((j) => { if (live) { setValues(j.values ?? []); setLoadedFor(query); setError(false); } })
+        .catch(() => { if (live) setError(true); });
+    }, loaded.current && lastShowAll.current === showAll ? 350 : 0);
+    loaded.current = true;
+    lastShowAll.current = showAll;
+    return () => { live = false; clearTimeout(t); };
+  }, [openList, list, field.key, query, showAll]);
 
   const picked = new Set(value);
   const toggle = (k: string) => onChange(picked.has(k) ? value.filter((x) => x !== k) : [...value, k]);
+  // Ticked values that are no longer possible stay at the top, greyed with 0, so they can be unticked.
   const shown = useMemo(() => {
-    const all = (values ?? []).filter((x) => x.v !== null).map((x) => ({ v: x.v!, n: x.n }));
-    for (const k of value) if (!all.some((a) => a.v === k)) all.push({ v: k, n: 0 });
-    if (!field.numeric) all.sort((a, b) => collator.compare(a.v, b.v));
+    const have = (values ?? []).filter((x) => x.v !== null).map((x) => ({ v: x.v!, n: x.n, gone: false }));
+    if (!field.numeric) have.sort((a, b) => collator.compare(a.v, b.v));
+    const gone = values ? value.filter((k) => !have.some((a) => a.v === k)).map((k) => ({ v: k, n: 0, gone: true })) : [];
     const q = find.trim().toLowerCase();
+    const all = [...gone, ...have];
     return q ? all.filter((a) => a.v.toLowerCase().includes(q)) : all;
   }, [values, value, find, field.numeric]);
   const typed = find.trim();
+  const updating = values !== null && loadedFor !== query && !error;
+  const narrow = !!loadedFor; // the values on screen are narrowed (texts follow them, not the reload in progress)
 
   return (
     <div className="space-y-1.5">
@@ -274,12 +297,15 @@ function ManyValues({ list, field, value, onChange }: { list: ListKey; field: Ad
           <div className="max-h-52 overflow-y-auto">
             {!values && !error && <p className="flex items-center gap-2 p-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Loading values…</p>}
             {error && <p className="p-2 text-xs text-red-600">Could not load the values. Type a value and press Enter.</p>}
-            {values && shown.length === 0 && !typed && <p className="p-2 text-xs text-muted-foreground">No values in this list.</p>}
+            {values && shown.length === 0 && !typed && (
+              <p className="p-2 text-xs text-muted-foreground">{narrow ? "No values in the records the other conditions leave." : "No values in this list."}</p>
+            )}
             {shown.map((x) => (
-              <label key={x.v} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted pointer-coarse:py-2.5">
-                <input type="checkbox" checked={picked.has(x.v)} onChange={() => toggle(x.v)} className="size-4 accent-[var(--primary)]" />
+              <label key={x.v} className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted pointer-coarse:py-2.5", x.gone && "text-muted-foreground")}
+                title={x.gone ? (narrow ? "No record that matches the other conditions has this value" : "No record in the list has this value") : undefined}>
+                <input type="checkbox" checked={picked.has(x.v)} onChange={() => toggle(x.v)} className={cn("size-4 accent-[var(--primary)]", x.gone && "opacity-60")} />
                 <span className="min-w-0 flex-1 truncate">{x.v}</span>
-                {x.n > 0 && <span className="text-xs tabular-nums text-muted-foreground">{x.n.toLocaleString("en")}</span>}
+                {(x.n > 0 || x.gone) && <span className="text-xs tabular-nums text-muted-foreground">{x.n.toLocaleString("en")}</span>}
               </label>
             ))}
             {typed && !shown.some((x) => x.v.toLowerCase() === typed.toLowerCase()) && (
@@ -289,6 +315,19 @@ function ManyValues({ list, field, value, onChange }: { list: ListKey; field: Ad
               </button>
             )}
           </div>
+          {(context || updating) && (
+            <div className="flex items-center justify-between gap-2 border-t px-2 pt-1.5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                {updating && <Loader2 className="size-3 animate-spin" />}
+                {narrow ? "Values in the records that the other conditions leave" : "All values in the list"}
+              </span>
+              {context && (
+                <button type="button" onClick={() => setShowAll((a) => !a)} className="font-medium text-primary hover:underline">
+                  {showAll ? "Show only possible values" : "Show all values"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

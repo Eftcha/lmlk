@@ -1,5 +1,5 @@
 import "server-only";
-import { advField, NEGATION, opsFor, parseSpec, type AdvField, type Cond, type ListKey } from "@/lib/adv-filter";
+import { advField, NEGATION, opsFor, parseSpec, type AdvField, type Cond, type ListKey, type Spec } from "@/lib/adv-filter";
 
 // SQL for the advanced filter (src/lib/adv-filter.ts). Only catalog expressions and fixed operator text reach
 // the query; every value is a parameter.
@@ -72,7 +72,28 @@ function condition(list: ListKey, [fk, op, v]: Cond, m: Matchers): Part | null {
  * Empty when nothing usable is left.
  */
 export function advWhere(list: ListKey, raw: string | undefined, m: Matchers): Part[] {
+  return specWhere(list, parseSpec(raw), m);
+}
+
+/**
+ * What narrows the checklist of condition `at` ("i.j": request i, condition j) of f.adv=…: the records that could
+ * still match once that condition is set, so "is any of" offers only the values that are still possible.
+ *   - In a find request: its other conditions, minus the omit requests (other find requests are OR'ed: ignored).
+ *   - In an omit request: what the find requests return minus the other omit requests, AND its other conditions.
+ * Incomplete conditions are ignored, as in advWhere. Empty (no narrowing) when the position does not exist.
+ */
+export function advContextWhere(list: ListKey, raw: string | undefined, at: string | undefined, m: Matchers): Part[] {
   const spec = parseSpec(raw);
+  const pos = at?.match(/^(\d{1,2})\.(\d{1,2})$/);
+  const r = pos ? spec[Number(pos[1])] : undefined;
+  if (!pos || !r) return [];
+  const own: Spec = [{ c: r.c.filter((_, k) => k !== Number(pos[2])) }];
+  const rest = spec.filter((_, k) => k !== Number(pos[1]));
+  if (!r.omit) return specWhere(list, [...own, ...rest.filter((x) => x.omit)], m);
+  return [...specWhere(list, rest, m), ...specWhere(list, own, m)];
+}
+
+function specWhere(list: ListKey, spec: Spec, m: Matchers): Part[] {
   const find: Part[] = [], omit: Part[] = [];
   for (const r of spec) {
     const parts = r.c.map((c) => condition(list, c, m)).filter((x): x is Part => !!x);

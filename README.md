@@ -232,6 +232,12 @@ the new record's card opens after saving. A sub-basket gets the next free number
 - Operators by kind: is any of / is none of (a checklist of the values in the list now, with counts), contains,
   is exactly, starts with, =, ≠, at least, at most, between, on / before / after, yes / no, is empty. Locus, feature
   and basket numbers are typed as in the column filters ("L411, L412", "14/W1/L411", "52530..52560").
+- The **is any of / is none of** checklist offers only the values (and counts) still possible under the filter's
+  other conditions: in a find request, its other conditions minus the omit requests (other find requests are OR'ed, so
+  they do not narrow it); in an omit request, the records the find requests return, minus the other omit requests,
+  narrowed by its own other conditions. Unfinished conditions are ignored. A ticked value that is no longer possible
+  stays at the top, greyed with 0, so it can be unticked; **Show all values** switches to every value in the list.
+  (`advContextWhere` in `src/lib/adv-sql.ts`; the window sends `spec=…&at=request.condition` to `/api/adv-filter`.)
 - The window counts the matching records while you build the filter. It works together with the search box, the
   Season / Area selects and the column filters (all must match).
 - The filter is one address parameter, `f.adv=` (JSON), handled like a column filter, so Excel, Print cards, paging,
