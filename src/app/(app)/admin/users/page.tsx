@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { RowDataPacket } from "mysql2/promise";
 import { PageHeader, Section, Skeleton } from "@/components/app-ui";
 import { requireUser } from "@/lib/auth";
@@ -9,6 +10,7 @@ import { str, type SP } from "@/lib/params";
 import { restoreUser, signOutEverywhere, updateUser } from "./actions";
 import { AddUserButton } from "./add-user-form";
 import { RemoveButton } from "./remove-button";
+import { AreaPicker } from "./area-picker";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -26,8 +28,7 @@ const ERR: Record<string, string> = {
 export default function Page({ searchParams }: PageProps<"/admin/users">) {
   return (
     <div className="space-y-4">
-      <PageHeader title="Team" />
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<><PageHeader title="Team" /><Skeleton /></>}>
         <Users searchParams={searchParams} />
       </Suspense>
     </div>
@@ -36,7 +37,7 @@ export default function Page({ searchParams }: PageProps<"/admin/users">) {
 
 async function Users({ searchParams }: { searchParams: Promise<SP> }) {
   const me = await requireUser();
-  if (me.role !== "admin") return <p className="text-sm text-muted-foreground">Only admins can manage the team list.</p>;
+  if (me.role !== "admin") return <><PageHeader title="Team" /><p className="text-sm text-muted-foreground">Only admins can manage the team list.</p></>;
   const sp = await searchParams;
   const [[users], [areaRows], [userAreas]] = await Promise.all([
     db().query<RowDataPacket[]>(
@@ -56,13 +57,15 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
     <>
       {msg && <p className="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-200">{msg}</p>}
       {err && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{err}</p>}
-      <Section title={`Team list · ${team.length}`} aside={<AddUserButton />}>
-        <div className="-mx-4 overflow-x-auto sm:mx-0">
-          <table className="w-full min-w-max text-sm">
+      <PageHeader title="Team" actions={<AddUserButton />}>
+        <span className="text-muted-foreground">{team.length} {team.length === 1 ? "person" : "people"} on the team list. What each role may do is on <Link href="/admin/rights" className="underline">Role rights</Link>.</span>
+      </PageHeader>
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="py-2 pl-4 pr-3 sm:pl-0">Name</th><th className="px-3">Google email</th><th className="px-3">Role, areas and access</th>
-                <th className="px-3">Last sign-in</th><th className="px-3">Signed-in devices</th><th className="px-3"></th>
+                <th className="py-2 pr-3">Name</th><th className="px-3">Google email</th><th className="px-3">Role, areas and access</th>
+                <th className="px-3">Last sign-in</th><th className="px-3">Signed-in devices</th><th className="pl-3"></th>
               </tr>
             </thead>
             <tbody>
@@ -70,29 +73,15 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
                 const mine = areasOf.get(String(u.id)) ?? [];
                 return (
                   <tr key={u.id} className={`border-b border-border align-top last:border-0 ${u.is_active ? "" : "text-muted-foreground"}`}>
-                    <td className="py-2 pl-4 pr-3 sm:pl-0">{u.display_name}{u.id === me.id ? " (you)" : ""}</td>
-                    <td className="px-3 py-2">{u.email}{!u.linked && <span className="ml-1 text-xs text-muted-foreground">(has not used Google sign-in yet)</span>}</td>
+                    <td className="py-2 pr-3">{u.display_name}{u.id === me.id ? " (you)" : ""}</td>
+                    <td className="px-3 py-2">{u.email}{!u.linked && <span className="block text-xs text-muted-foreground">has not used Google sign-in yet</span>}</td>
                     <td className="px-3 py-1">
                       <form action={updateUser} className="flex flex-wrap items-start gap-2">
                         <input type="hidden" name="id" value={u.id} />
                         <select name="role" defaultValue={u.role} className={input} aria-label={`Role of ${u.display_name}`}>
                           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                         </select>
-                        <details className="relative">
-                          <summary className={`${input} cursor-pointer list-none`} title="The areas this person may change records in">
-                            {u.role === "admin" ? "all areas" : mine.length ? mine.join(", ") : "all areas"} ▾
-                          </summary>
-                          <div className="absolute z-20 mt-1 w-64 rounded-md border border-border bg-card p-2 shadow-md">
-                            <p className="mb-1.5 text-xs text-muted-foreground">May change records only in the ticked areas. None ticked = all areas.{u.role === "admin" && " Admins are never limited."}</p>
-                            <div className="grid grid-cols-4 gap-1">
-                              {[...new Set([...allAreas, ...mine])].sort().map((a) => (
-                                <label key={a} className="flex items-center gap-1 text-xs pointer-coarse:py-1">
-                                  <input type="checkbox" name="area" value={a} defaultChecked={mine.includes(a)} /> {a}
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        </details>
+                        <AreaPicker person={String(u.display_name)} areas={[...new Set([...allAreas, ...mine])].sort()} initial={mine} isAdmin={u.role === "admin"} />
                         <label className="flex items-center gap-1 py-1 text-xs"><input type="checkbox" name="active" defaultChecked={!!u.is_active} /> access</label>
                         <button className="rounded-md border border-input px-2 py-1 text-xs">Save</button>
                       </form>
@@ -107,14 +96,13 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
                         </form>
                       ) : "—"}
                     </td>
-                    <td className="px-3 py-2">{u.id !== me.id && <RemoveButton id={String(u.id)} name={String(u.display_name)} />}</td>
+                    <td className="py-2 pl-3 text-right">{u.id !== me.id && <RemoveButton id={String(u.id)} name={String(u.display_name)} />}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
-      </Section>
+      </div>
       {removed.length > 0 && (
         <Section title="Removed" aside={`${removed.length}`}>
           <p className="mb-2 text-sm text-muted-foreground">They cannot sign in. They are kept because their name is on edits in History.</p>
