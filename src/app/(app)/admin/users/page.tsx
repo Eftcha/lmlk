@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { RowDataPacket } from "mysql2/promise";
 import { PageHeader, Section, Skeleton } from "@/components/app-ui";
 import { requireUser } from "@/lib/auth";
@@ -8,7 +7,7 @@ import { db } from "@/lib/db";
 import { ROLES } from "@/lib/permissions";
 import { str, type SP } from "@/lib/params";
 import { restoreUser, signOutEverywhere, updateUser } from "./actions";
-import { AddUserForm } from "./add-user-form";
+import { AddUserButton } from "./add-user-form";
 import { RemoveButton } from "./remove-button";
 
 export const metadata: Metadata = { title: "Team" };
@@ -23,7 +22,6 @@ const ERR: Record<string, string> = {
   self: "You cannot remove your own admin role or switch off your own access.", self_remove: "You cannot remove yourself.",
   role: "Unknown role.", gone: "That person is no longer on the team list.",
 };
-const PLURAL: Record<string, string> = { admin: "admins", supervisor: "supervisors", registrar: "registrars", viewer: "viewers" };
 
 export default function Page({ searchParams }: PageProps<"/admin/users">) {
   return (
@@ -52,32 +50,13 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
   const areasOf = new Map<string, string[]>();
   for (const r of userAreas) areasOf.set(String(r.user_id), [...(areasOf.get(String(r.user_id)) ?? []), String(r.area_code)]);
   const team = users.filter((u) => !u.removed_at), removed = users.filter((u) => u.removed_at);
-  const active = team.filter((u) => u.is_active);
-  const off = team.length - active.length;
-  const byRole = ROLES.map((r) => [r, active.filter((u) => u.role === r).length] as const).filter(([, n]) => n);
-  const limited = active.filter((u) => u.role !== "admin" && areasOf.has(String(u.id))).length;
   const msg = MSG[str(sp, "msg") ?? ""], err = ERR[str(sp, "err") ?? ""];
   const input = "rounded-md border border-input bg-card px-2 py-1 text-sm";
   return (
     <>
       {msg && <p className="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-200">{msg}</p>}
       {err && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{err}</p>}
-      <Section title="Summary">
-        <p className="text-sm">
-          {active.length} {active.length === 1 ? "person has" : "people have"} access: {byRole.map(([r, n]) => `${n} ${n === 1 ? r : PLURAL[r]}`).join(" · ") || "none"}.
-          {off > 0 && <> {off} with access switched off.</>}
-          {limited > 0 && <> {limited} limited to their own areas.</>}
-          {removed.length > 0 && <> {removed.length} removed.</>}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          What each role may add, change and delete is set on the <Link href="/admin/rights" className="underline">Role rights</Link> page.
-          Areas: leave all unticked to let someone work in every area; tick some to limit them to those (elsewhere they can only look). Admins are never limited.
-        </p>
-      </Section>
-      <Section title="Add a team member">
-        <AddUserForm />
-      </Section>
-      <Section title="Team list" aside={`${team.length}`}>
+      <Section title={`Team list · ${team.length}`} aside={<AddUserButton />}>
         <div className="-mx-4 overflow-x-auto sm:mx-0">
           <table className="w-full min-w-max text-sm">
             <thead>

@@ -54,8 +54,8 @@ Google email on the team list (**Team** in the header, `/admin/users`) with a ro
   areas they can only look: no Add/Edit/Delete buttons, and the server refuses changes ("You can change records only
   in your own area (S1)…"). Objects and botany samples follow their basket's area; pottery types have no area.
   Stored in `user_area`.
-- **Team page extras**: a summary (how many people per role, access off, limited to areas, removed) and **Remove**.
-  Someone who never entered or changed anything is deleted completely; anyone else moves to the **Removed** list
+- **Team page**: the team list is the page; **Add a team member** (top right of the list) opens a short form. **Remove**:
+  someone who never entered or changed anything is deleted completely; anyone else moves to the **Removed** list
   (`app_user.removed_at`, access off) so History keeps their name, and **Bring back** returns them with access off.
 - Role, access, area and role-rights changes are written to `change_log` (entity `app_user` / `role_rights`).
 - In code: `can(user, action, entity, area?)` in `src/lib/permissions.ts`; the signed-in user carries their role's
