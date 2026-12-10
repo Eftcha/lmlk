@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { db } from "@/lib/db";
-import { can, type Action, type Entity, type Role } from "@/lib/permissions";
+import { can, refusal, type Action, type Entity, type Grants, type Role } from "@/lib/permissions";
+import { recordArea } from "@/lib/record-area";
 
 // Data access layer for sign-in (Next.js docs: "Database sessions" + "DAL").
 // The cookie holds a random token; the database holds only its SHA-256.
@@ -15,7 +16,15 @@ export const SESSION_COOKIE = "azk_session";
 const SESSION_DAYS = 30; // tablets in the field stay signed in for a season's month
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export type User = { id: string; email: string; name: string; role: Role; homeArea: string | null };
+/** The signed-in person, with what they may do (Grants: role, the role's rights, their areas). */
+export type User = Grants & { id: string; email: string; name: string; homeArea: string | null };
+
+/** A role's rights from Admin → Role rights, as "entity:action". Admins need none (they may do everything). */
+async function roleRights(role: Role): Promise<string[]> {
+  if (role === "admin") return [];
+  const [rows] = await db().query<RowDataPacket[]>("SELECT entity, action FROM role_permission WHERE role = ?", [role]);
+  return rows.map((r) => `${r.entity}:${r.action}`);
+}
 
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
@@ -39,7 +48,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
   const [[row]] = await db().query<RowDataPacket[]>(
     `SELECT u.id, u.email, u.display_name name, u.role, u.home_area, s.last_seen_at
        FROM user_session s JOIN app_user u ON u.id = s.user_id
-      WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP(3) AND u.is_active`, [id]);
+      WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP(3) AND u.is_active AND u.removed_at IS NULL`, [id]);
   if (!row) return null;
   // Sliding expiry: in use = stays signed in. Written at most once an hour.
   if (Date.now() - new Date(String(row.last_seen_at) + "Z").getTime() > 3600e3) {
@@ -47,7 +56,12 @@ export const currentUser = cache(async (): Promise<User | null> => {
       "UPDATE user_session SET last_seen_at = CURRENT_TIMESTAMP(3), expires_at = CURRENT_TIMESTAMP(3) + INTERVAL ? DAY WHERE id = ?",
       [SESSION_DAYS, id]);
   }
-  return { id: row.id, email: row.email, name: row.name, role: row.role as Role, homeArea: (row.home_area as string | null) ?? null };
+  const role = row.role as Role;
+  const [areas] = await db().query<RowDataPacket[]>("SELECT area_code FROM user_area WHERE user_id = ? ORDER BY area_code", [row.id]);
+  return {
+    id: row.id, email: row.email, name: row.name, role, homeArea: (row.home_area as string | null) ?? null,
+    rights: await roleRights(role), areas: role === "admin" ? [] : areas.map((a) => String(a.area_code)),
+  };
 });
 
 /** For pages: send people who are not signed in to the sign-in page. */
@@ -57,11 +71,15 @@ export async function requireUser(): Promise<User> {
   return u;
 }
 
-/** For server actions and route handlers: throws instead of redirecting. */
-export async function requirePermission(action: Action, entity: Entity): Promise<User> {
+/**
+ * For server actions and route handlers: throws instead of redirecting. With `recordId`, also checks the person's
+ * area limit against that record's area.
+ */
+export async function requirePermission(action: Action, entity: Entity, recordId?: string): Promise<User> {
   const u = await currentUser();
   if (!u) throw new Error("You are not signed in. Sign in again and retry.");
-  if (!can(u.role, action, entity)) throw new Error(`Your role (${u.role}) cannot ${action} this kind of record.`);
+  const area = recordId && u.areas.length ? await recordArea(entity, recordId) : undefined;
+  if (!can(u, action, entity, area)) throw new Error(refusal(u, action, entity, area));
   return u;
 }
 

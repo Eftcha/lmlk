@@ -1,6 +1,7 @@
 import { currentUser } from "@/lib/auth";
 import { isUuid } from "@/lib/ids";
-import { can, type Entity } from "@/lib/permissions";
+import { can, refusal, type Entity } from "@/lib/permissions";
+import { recordArea } from "@/lib/record-area";
 import { addPhoto, MAX_UPLOAD_MB, PHOTO_KINDS, type PhotoKind } from "@/lib/photos";
 
 const ENTITIES: Entity[] = ["locus", "feature", "basket", "object", "pottery_type", "archaeobotany"];
@@ -8,7 +9,7 @@ const ENTITIES: Entity[] = ["locus", "feature", "basket", "object", "pottery_typ
 // POST /api/media/upload — one image for one record (form fields: entity, id, kind, caption, file).
 // The page sends the files of a batch one by one, so a slow connection shows progress and one bad file
 // does not stop the others. This route is left out of the proxy (src/proxy.ts), which would cut request
-// bodies off at 10 MB, so it checks the sign-in and the role itself.
+// bodies off at 10 MB, so it checks the sign-in, the role and the area itself.
 export async function POST(req: Request) {
   const user = await currentUser();
   if (!user) return Response.json({ ok: false, error: "You are not signed in. Sign in again and retry." }, { status: 401 });
@@ -27,8 +28,9 @@ export async function POST(req: Request) {
   if (!ENTITIES.includes(entity) || !isUuid(id) || !PHOTO_KINDS.includes(kind) || !(file instanceof File)) {
     return Response.json({ ok: false, error: "Incomplete upload." }, { status: 400 });
   }
-  if (!can(user.role, "edit", entity)) {
-    return Response.json({ ok: false, error: `Your role (${user.role}) cannot add images to this kind of record.` }, { status: 403 });
+  const area = user.areas.length ? await recordArea(entity, id) : undefined;
+  if (!can(user, "edit", entity, area)) {
+    return Response.json({ ok: false, error: refusal(user, "edit", entity, area) }, { status: 403 });
   }
   const result = await addPhoto(user, entity, id, { name: file.name, bytes: Buffer.from(await file.arrayBuffer()) }, kind, caption);
   return Response.json(result, { status: result.ok ? 200 : 422 });

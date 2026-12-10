@@ -7,7 +7,8 @@ import { PageHeader, Skeleton } from "@/components/app-ui";
 import { suggestions } from "@/lib/data";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { can } from "@/lib/permissions";
+import { can, refusal } from "@/lib/permissions";
+import { recordArea } from "@/lib/record-area";
 import { ENTITIES, formSections, type EntityKey } from "@/lib/entities";
 import { isUuid } from "@/lib/ids";
 import { detailHref } from "@/lib/urls";
@@ -29,11 +30,13 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/edit/[entity]/[id
   const def = ENTITIES[entity as EntityKey];
   if (!def || !isUuid(id)) return <NotFound what="Record" />;
   const user = await requireUser();
-  if (!can(user.role, "edit", def.key)) {
+  if (!can(user, "edit", def.key)) {
     return <p className="text-sm text-muted-foreground">Your role ({user.role}) cannot edit this kind of record. Ask an admin if you need to.</p>;
   }
   const [[row]] = await db().query<RowDataPacket[]>(`SELECT * FROM \`${def.table}\` WHERE id = ?`, [id]);
   if (!row) return <NotFound what={def.label} />;
+  const area = user.areas.length ? await recordArea(def.key, id) : undefined;
+  if (!can(user, "edit", def.key, area)) return <p className="text-sm text-muted-foreground">{refusal(user, "edit", def.key, area)} Ask an admin if you need to.</p>;
   const sug = await suggestions(def.table, def.fields.filter((f) => f.suggest).map((f) => f.col));
   const initial: Record<string, string> = {};
   for (const fd of def.fields) {

@@ -35,8 +35,8 @@ async function Overview({ searchParams }: { searchParams: Promise<SP> }) {
     openLoci(season, area), seasonCounts(season), basketsPerDay(season, area), needsAttention(season, area),
     latestFinds(season, area), recentChanges(mine ? user.id : undefined),
   ]);
-  const canBasket = can(user.role, "create", "basket");
-  const canLocus = can(user.role, "create", "locus");
+  const canBasket = can(user, "create", "basket");
+  const canLocus = can(user, "create", "locus");
   const today = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jerusalem" }).format(new Date());
   const hour = Number(new Intl.DateTimeFormat("en", { hour: "numeric", hour12: false, timeZone: "Asia/Jerusalem" }).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";

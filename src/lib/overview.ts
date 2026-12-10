@@ -102,8 +102,8 @@ export async function recentChanges(userId?: string) {
     `SELECT c.entity_type, c.entity_id, MAX(c.server_time) t, MAX(c.field_name IS NULL AND c.new_value LIKE 'created:%') created,
             COUNT(*) n, SUBSTRING_INDEX(GROUP_CONCAT(u.display_name ORDER BY c.id DESC), ',', 1) who
        FROM change_log c LEFT JOIN app_user u ON u.id = c.user_id
-      ${userId ? "WHERE c.user_id = ?" : ""}
-      GROUP BY c.entity_type, c.entity_id ORDER BY t DESC LIMIT 8`, userId ? [userId] : []);
+      WHERE c.entity_type IN (?)${userId ? " AND c.user_id = ?" : ""}
+      GROUP BY c.entity_type, c.entity_id ORDER BY t DESC LIMIT 8`, userId ? [Object.keys(TABLES), userId] : [Object.keys(TABLES)]);
   const out: { type: string; row: Row; what: string; who: string; when: string }[] = [];
   for (const r of rows) {
     const t = TABLES[r.entity_type as string];

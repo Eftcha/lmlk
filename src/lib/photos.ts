@@ -7,7 +7,8 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { User } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { putMediaObject } from "@/lib/media";
-import { can, type Entity } from "@/lib/permissions";
+import { AREA_BOUND, can, type Entity } from "@/lib/permissions";
+import { recordAreas } from "@/lib/record-area";
 
 // Images added to a record from the app (camera, phone gallery, files on a computer). Stored like the images
 // imported from FileMaker (see media.ts): the untouched file in orig/, a 1600 px JPEG in web/, a 400 px JPEG in
@@ -147,9 +148,8 @@ export async function deletePhoto(user: User, mediaId: string): Promise<string |
     const [[m]] = await conn.query<Row[]>("SELECT original_name FROM media WHERE id = ? AND file_status = 'attached' AND deleted_at IS NULL FOR UPDATE", [mediaId]);
     if (!m) throw new Error("This image was already deleted.");
     const [links] = await conn.query<Row[]>("SELECT id, entity_type, entity_id FROM media_link WHERE media_id = ? AND deleted_at IS NULL FOR UPDATE", [mediaId]);
-    const blocked = [...new Set(links.map((l) => l.entity_type as Entity))].filter((e) => !can(user.role, "edit", e));
-    if (blocked.length || !PHOTO_EDITORS.some((e) => can(user.role, "edit", e))) {
-      throw new Error("This image is also on records your role cannot change, so you cannot delete it. You can take it off your own record instead.");
+    if (!PHOTO_EDITORS.some((e) => can(user, "edit", e)) || !(await mayEditAll(user, links, conn))) {
+      throw new Error("This image is also on records you cannot change, so you cannot delete it. You can take it off your own record instead.");
     }
     await conn.query("UPDATE media SET deleted_at = CURRENT_TIMESTAMP(3), row_version = row_version + 1 WHERE id = ?", [mediaId]);
     await conn.query("UPDATE media_link SET deleted_at = CURRENT_TIMESTAMP(3), row_version = row_version + 1 WHERE media_id = ? AND deleted_at IS NULL", [mediaId]);
@@ -165,6 +165,18 @@ export async function deletePhoto(user: User, mediaId: string): Promise<string |
 }
 
 const PHOTO_EDITORS: Entity[] = ["locus", "feature", "basket", "object", "pottery_type", "archaeobotany"];
+
+/** May this person change every one of these records (their role, and their areas)? */
+export async function mayEditAll(user: User, links: Record<string, unknown>[], conn?: PoolConnection): Promise<boolean> {
+  for (const e of new Set(links.map((l) => l.entity_type as Entity))) {
+    const ids = links.filter((l) => l.entity_type === e).map((l) => String(l.entity_id));
+    if (!can(user, "edit", e)) return false;
+    if (!user.areas.length || !AREA_BOUND.includes(e)) continue;
+    const areas = await recordAreas(e, ids, conn);
+    if (ids.some((id) => !can(user, "edit", e, areas.get(id) ?? null))) return false;
+  }
+  return true;
+}
 
 /** Takes an image off a record (the file is kept, and the change is in the record's history). */
 export async function removePhoto(user: User, entity: Entity, entityId: string, mediaId: string): Promise<string | null> {

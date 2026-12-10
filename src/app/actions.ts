@@ -69,7 +69,7 @@ export async function saveRecord(_prev: SaveState, form: FormData): Promise<Save
   if (!def || !isUuid(id)) return { error: "Unknown record." };
   let user: User;
   try {
-    user = await requirePermission("edit", entity);
+    user = await requirePermission("edit", entity, id);
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -105,7 +105,7 @@ export async function saveField(entity: EntityKey, id: string, version: number, 
   if (!def || !fd || !isUuid(id)) return { ok: false, error: "Unknown field." };
   let user: User;
   try {
-    user = await requirePermission("edit", entity);
+    user = await requirePermission("edit", entity, id);
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

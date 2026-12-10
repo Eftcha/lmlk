@@ -152,11 +152,14 @@ export async function History({ entity, id }: { entity: EntityKey; id: string })
   );
 }
 
-/** Shown only to roles that may create this kind of record (src/lib/permissions.ts). */
-export async function NewButton({ href, entity, children }: { href: string; entity: Entity; children: React.ReactNode }) {
+/**
+ * Shown only to roles that may create this kind of record (Admin → Role rights); with `area` (on a record's page:
+ * the new record goes in that area) also only to people who may work in that area.
+ */
+export async function NewButton({ href, entity, area, children }: { href: string; entity: Entity; area?: string | null; children: React.ReactNode }) {
   await connection();
   const u = await currentUser();
-  if (!can(u?.role, "create", entity)) return null;
+  if (!can(u, "create", entity, area)) return null;
   return <Link href={href} className={btn}>+ {children}</Link>;
 }
 
@@ -165,9 +168,10 @@ export function PrintButton({ kind, id }: { kind: "locus" | "feature" | "basket"
   return <a href={`/print/${kind}/${id}`} target="_blank" rel="noopener" className={btn} title="Print this record as a card">Print</a>;
 }
 
-export async function EditButton({ href, entity }: { href: string; entity: Entity }) {
+/** Shown only to people who may change this record (their role, and their areas when `area` is given). */
+export async function EditButton({ href, entity, area }: { href: string; entity: Entity; area?: string | null }) {
   const u = await currentUser();
-  if (!can(u?.role, "edit", entity)) return null;
+  if (!can(u, "edit", entity, area)) return null;
   return <Link href={href} className={btn}>Edit</Link>;
 }
 

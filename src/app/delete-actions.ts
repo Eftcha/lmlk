@@ -6,7 +6,8 @@ import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isUuid } from "@/lib/ids";
 
-// Deleting a record (e.g. a locus opened by mistake). Allowed to the roles that may create that kind of record,
+// Deleting a record (e.g. a locus opened by mistake). Allowed to the roles with the Delete right (Admin → Role rights),
+// in their own areas,
 // only when nothing else depends on it (its baskets, objects, sub-baskets…: those are moved or deleted first).
 // The whole row is kept in the change history (old value, as JSON), so a deletion can be traced and undone by hand.
 
@@ -49,7 +50,7 @@ export async function deleteRecord(kind: DeleteKind, id: string): Promise<Delete
   if (!TABLE[kind] || !isUuid(id)) return { error: "Unknown record." };
   let user;
   try {
-    user = await requirePermission("create", kind);
+    user = await requirePermission("delete", kind, id);
   } catch (e) {
     return { error: (e as Error).message };
   }

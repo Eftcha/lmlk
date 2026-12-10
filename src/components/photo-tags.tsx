@@ -7,7 +7,7 @@ import { deletePhoto, tagPhoto, untagPhoto } from "@/app/photo-actions";
 import { cn } from "@/lib/utils";
 import type { Entity } from "@/lib/permissions";
 
-type Link = { entity: Entity; id: string; label: string; href: string };
+type Link = { entity: Entity; id: string; label: string; href: string; editable?: boolean };
 type Target = { entity: Entity; id: string; label: string; sub?: string };
 type Tags = { links: Link[]; season: number | null; area: string | null; canEdit: Entity[] };
 
@@ -57,7 +57,7 @@ export function PhotoTags({ mediaId, current }: { mediaId: string; current?: { e
   const tagged = new Set(tags.links.map((l) => `${l.entity}:${l.id}`));
   const shown = found.filter((t) => !tagged.has(`${t.entity}:${t.id}`));
   // Deleting takes the image off every record it is on, so only for someone who may edit all of them.
-  const canDelete = tags.canEdit.length > 0 && tags.links.every((l) => tags.canEdit.includes(l.entity));
+  const canDelete = tags.canEdit.length > 0 && tags.links.every((l) => l.editable);
   const n = tags.links.length;
 
   return (
@@ -67,7 +67,7 @@ export function PhotoTags({ mediaId, current }: { mediaId: string; current?: { e
         {tags.links.map((l) => (
           <span key={`${l.entity}:${l.id}`} className={cn("inline-flex items-center rounded-full bg-white/10", isCurrent(l) && "ring-1 ring-white/40")}>
             <a href={l.href} className="code px-2 py-0.5 hover:underline" title={isCurrent(l) ? "This record" : `Open ${l.label}`}>{l.label}</a>
-            {tags.canEdit.includes(l.entity) && (
+            {l.editable && (
               <button type="button" disabled={pending} onClick={() => act(() => untagPhoto(mediaId, l.entity, l.id))}
                 className="-ml-1 rounded-full p-0.5 pr-1.5 text-white/60 hover:text-white" aria-label={`Take this image off ${l.label}`} title={`Take this image off ${l.label}`}>
                 <X className="size-3" />
