@@ -5,24 +5,22 @@ import type { RowDataPacket } from "mysql2/promise";
 import { PageHeader, Section, Skeleton } from "@/components/app-ui";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ROLES } from "@/lib/permissions";
 import { str, type SP } from "@/lib/params";
-import { restoreUser, signOutEverywhere, updateUser } from "./actions";
+import { restoreUser, signOutEverywhere } from "./actions";
 import { AddUserButton } from "./add-user-form";
 import { RemoveButton } from "./remove-button";
-import { AreaPicker } from "./area-picker";
+import { RowControls } from "./row-controls";
 
 export const metadata: Metadata = { title: "Team" };
 
 const MSG: Record<string, string> = {
-  added: "Added. They can sign in with that Google account now.", saved: "Saved.", signed_out: "Signed out on all devices.",
+  added: "Added. They can sign in with that Google account now.", signed_out: "Signed out on all devices.",
   deleted: "Removed. They had never entered or changed anything, so they were deleted completely.",
   removed: "Removed. They can no longer sign in. They are in the Removed list below, so History keeps their name.",
-  restored: "Back on the team list, with access still off. Tick “access” and save when they need it.",
+  restored: "Back on the team list, with access still off. Tick “access” when they need it.",
 };
 const ERR: Record<string, string> = {
-  self: "You cannot remove your own admin role or switch off your own access.", self_remove: "You cannot remove yourself.",
-  role: "Unknown role.", gone: "That person is no longer on the team list.",
+  self_remove: "You cannot remove yourself.", gone: "That person is no longer on the team list.",
 };
 
 export default function Page({ searchParams }: PageProps<"/admin/users">) {
@@ -52,7 +50,6 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
   for (const r of userAreas) areasOf.set(String(r.user_id), [...(areasOf.get(String(r.user_id)) ?? []), String(r.area_code)]);
   const team = users.filter((u) => !u.removed_at), removed = users.filter((u) => u.removed_at);
   const msg = MSG[str(sp, "msg") ?? ""], err = ERR[str(sp, "err") ?? ""];
-  const input = "rounded-md border border-input bg-card px-2 py-1 text-sm";
   return (
     <>
       {msg && <p className="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-200">{msg}</p>}
@@ -76,15 +73,8 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
                     <td className="py-2 pr-3">{u.display_name}{u.id === me.id ? " (you)" : ""}</td>
                     <td className="px-3 py-2">{u.email}{!u.linked && <span className="block text-xs text-muted-foreground">has not used Google sign-in yet</span>}</td>
                     <td className="px-3 py-1">
-                      <form action={updateUser} className="flex flex-wrap items-start gap-2">
-                        <input type="hidden" name="id" value={u.id} />
-                        <select name="role" defaultValue={u.role} className={input} aria-label={`Role of ${u.display_name}`}>
-                          {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                        </select>
-                        <AreaPicker person={String(u.display_name)} areas={[...new Set([...allAreas, ...mine])].sort()} initial={mine} isAdmin={u.role === "admin"} />
-                        <label className="flex items-center gap-1 py-1 text-xs"><input type="checkbox" name="active" defaultChecked={!!u.is_active} /> access</label>
-                        <button className="rounded-md border border-input px-2 py-1 text-xs">Save</button>
-                      </form>
+                      <RowControls id={String(u.id)} person={String(u.display_name)} role={String(u.role)} active={!!u.is_active}
+                        areas={mine} allAreas={[...new Set([...allAreas, ...mine])].sort()} isMe={u.id === me.id} />
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">{u.last_login_at ? String(u.last_login_at).slice(0, 16) : "—"}</td>
                     <td className="px-3 py-2">

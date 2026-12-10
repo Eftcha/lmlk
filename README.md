@@ -48,13 +48,13 @@ Google email on the team list (**Team** in the header, `/admin/users`) with a ro
 
 - **Role rights** (account menu, `/admin/rights`): a grid of record types × roles with three ticks each:
   **Add**, **Change** (includes images, pottery readings, levels, relations) and **Delete** (loci, features,
-  baskets, objects only). Admins tick and save; everyone else sees it read-only, so they know what their role may do.
+  baskets, objects only). Admins tick, and each tick is saved right away (no Save button); everyone else sees it read-only, so they know what their role may do.
   Stored in table `role_permission` (migration 0009); admins are not in it, they may always do everything.
 - **Areas** (Team page, per person): tick the areas someone may change records in; none ticked = all areas. In other
   areas they can only look: no Add/Edit/Delete buttons, and the server refuses changes ("You can change records only
   in your own area (S1)…"). Objects and botany samples follow their basket's area; pottery types have no area.
   Stored in `user_area`.
-- **Team page**: the team list fills the page; **Add a team member** (top right) opens a short form; a person's areas open in a window (its Save saves the row). **Remove**:
+- **Team page**: the team list fills the page; **Add a team member** (top right) opens a short form; role, access and areas save as you change them (no Save buttons; a note pops up); a person's areas open in a window where each tick saves. **Remove**:
   someone who never entered or changed anything is deleted completely; anyone else moves to the **Removed** list
   (`app_user.removed_at`, access off) so History keeps their name, and **Bring back** returns them with access off.
 - Role, access, area and role-rights changes are written to `change_log` (entity `app_user` / `role_rights`).

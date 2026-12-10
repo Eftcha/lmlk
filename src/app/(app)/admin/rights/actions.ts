@@ -1,48 +1,36 @@
 "use server";
 
-import type { RowDataPacket } from "mysql2/promise";
-import { redirect } from "next/navigation";
+import type { ResultSetHeader } from "mysql2/promise";
+import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { DELETABLE, ENTITY_ORDER, type Action } from "@/lib/permissions";
+import { DELETABLE, isEntity, type Action } from "@/lib/permissions";
 import { EDITABLE_ROLES } from "./roles";
 
-const ACTIONS: Action[] = ["create", "edit", "delete"];
+export type RightResult = { ok: true } | { ok: false; error: string };
 
 /**
- * Saves the Role rights grid: every box that is ticked becomes a row of role_permission, the rest are removed.
- * Each right switched on or off is written to the change history (entity "role_rights", id = the role).
+ * Switches one right on or off (one tick on the Role rights page; saved as soon as it is ticked). Each change is
+ * written to the change history (entity "role_rights", id = the role, field = "entity:action").
  */
-export async function saveRights(form: FormData) {
-  const me = await requireAdmin();
-  const want = new Set<string>();
-  for (const role of EDITABLE_ROLES) {
-    for (const entity of ENTITY_ORDER) {
-      for (const action of ACTIONS) {
-        if (action === "delete" && !DELETABLE.includes(entity)) continue;
-        if (form.get(`${role}:${entity}:${action}`) === "on") want.add(`${role}:${entity}:${action}`);
-      }
-    }
-  }
-  const conn = await db().getConnection();
+export async function setRight(role: string, entity: string, action: Action, allowed: boolean): Promise<RightResult> {
+  let me;
   try {
-    await conn.beginTransaction();
-    const [rows] = await conn.query<RowDataPacket[]>("SELECT role, entity, action FROM role_permission FOR UPDATE");
-    const have = new Set(rows.map((r) => `${r.role}:${r.entity}:${r.action}`));
-    const added = [...want].filter((k) => !have.has(k)), removed = [...have].filter((k) => !want.has(k));
-    for (const k of removed) await conn.query("DELETE FROM role_permission WHERE role = ? AND entity = ? AND action = ?", k.split(":"));
-    for (const k of added) await conn.query("INSERT INTO role_permission (role, entity, action) VALUES (?, ?, ?)", k.split(":"));
-    const log = [...added.map((k) => [k, "no", "yes"]), ...removed.map((k) => [k, "yes", "no"])].map(([k, o, n]) => {
-      const [role, entity, action] = k.split(":");
-      return ["role_rights", role, `${entity}:${action}`, o, n, me.id];
-    });
-    if (log.length) await conn.query("INSERT INTO change_log (entity_type, entity_id, field_name, old_value, new_value, user_id) VALUES ?", [log]);
-    await conn.commit();
+    me = await requireAdmin();
   } catch (e) {
-    await conn.rollback().catch(() => {});
-    throw e;
-  } finally {
-    conn.release();
+    return { ok: false, error: (e as Error).message };
   }
-  redirect("/admin/rights?msg=saved");
+  if (!(EDITABLE_ROLES as string[]).includes(role) || !isEntity(entity) || !["create", "edit", "delete"].includes(action)
+    || (action === "delete" && !DELETABLE.includes(entity))) {
+    return { ok: false, error: "Unknown right." };
+  }
+  const [res] = allowed
+    ? await db().query<ResultSetHeader>("INSERT IGNORE INTO role_permission (role, entity, action) VALUES (?, ?, ?)", [role, entity, action])
+    : await db().query<ResultSetHeader>("DELETE FROM role_permission WHERE role = ? AND entity = ? AND action = ?", [role, entity, action]);
+  if (res.affectedRows) {
+    await db().query("INSERT INTO change_log (entity_type, entity_id, field_name, old_value, new_value, user_id) VALUES ('role_rights', ?, ?, ?, ?, ?)",
+      [role, `${entity}:${action}`, allowed ? "no" : "yes", allowed ? "yes" : "no", me.id]);
+  }
+  refresh();
+  return { ok: true };
 }

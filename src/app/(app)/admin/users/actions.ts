@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -41,35 +42,71 @@ export async function addUser(_p: AddState, form: FormData): Promise<AddState> {
   redirect("/admin/users?msg=added");
 }
 
-/**
- * Changes a member's role, areas, or switches their access off/on. Switching off signs them out everywhere.
- * Areas: the areas they may change records in; none ticked = all areas.
- */
-export async function updateUser(form: FormData) {
-  const me = await requireAdmin();
-  const id = String(form.get("id"));
-  const role = String(form.get("role"));
-  const active = form.get("active") === "on";
-  if (!isRole(role)) redirect("/admin/users?err=role");
-  if (id === me.id && (role !== "admin" || !active)) redirect("/admin/users?err=self");
+// ------------------------------------------------------------------ saved as you go (Team list)
+export type SaveResult = { ok: true } | { ok: false; error: string };
+
+/** The admin and the person (on the team list, not removed), or the reason why not. */
+async function target(id: string): Promise<{ me: { id: string }; cur: Row } | string> {
+  let me;
+  try {
+    me = await requireAdmin();
+  } catch (e) {
+    return (e as Error).message;
+  }
   const [[cur]] = await db().query<Row[]>("SELECT role, is_active FROM app_user WHERE id = ? AND removed_at IS NULL", [id]);
-  if (!cur) redirect("/admin/users?err=gone");
+  return cur ? { me, cur } : "That person is no longer on the team list. Reload the page.";
+}
+
+/** Changes a member's role. */
+export async function setUserRole(id: string, role: string): Promise<SaveResult> {
+  const t = await target(id);
+  if (typeof t === "string") return { ok: false, error: t };
+  if (!isRole(role)) return { ok: false, error: "Unknown role." };
+  if (id === t.me.id && role !== "admin") return { ok: false, error: "You cannot remove your own admin role." };
+  await db().query("UPDATE app_user SET role = ? WHERE id = ?", [role, id]);
+  await logTeam(id, "role", String(t.cur.role), role, t.me.id);
+  refresh();
+  return { ok: true };
+}
+
+/** Switches a member's access on or off. Off signs them out on every device. */
+export async function setUserAccess(id: string, active: boolean): Promise<SaveResult> {
+  const t = await target(id);
+  if (typeof t === "string") return { ok: false, error: t };
+  if (id === t.me.id && !active) return { ok: false, error: "You cannot switch off your own access." };
+  await db().query("UPDATE app_user SET is_active = ? WHERE id = ?", [!!active, id]);
+  if (!active) await db().query("DELETE FROM user_session WHERE user_id = ?", [id]);
+  await logTeam(id, "access", t.cur.is_active ? "on" : "off", active ? "on" : "off", t.me.id);
+  refresh();
+  return { ok: true };
+}
+
+/** Sets the areas a member may change records in; none = all areas. */
+export async function setUserAreas(id: string, list: string[]): Promise<SaveResult> {
+  const t = await target(id);
+  if (typeof t === "string") return { ok: false, error: t };
+  if (!Array.isArray(list) || list.length > 100) return { ok: false, error: "Too many areas." };
   const [known] = await db().query<Row[]>("SELECT code FROM area");
   const valid = new Set(known.map((a) => String(a.code)));
-  const areas = [...new Set(form.getAll("area").map(String))].filter((a) => valid.has(a)).sort();
-  const [had] = await db().query<Row[]>("SELECT area_code FROM user_area WHERE user_id = ? ORDER BY area_code", [id]);
-  const before = had.map((a) => String(a.area_code));
-
-  await db().query("UPDATE app_user SET role = ?, is_active = ? WHERE id = ?", [role, active, id]);
-  if (areas.join() !== before.join()) {
-    await db().query("DELETE FROM user_area WHERE user_id = ?", [id]);
-    if (areas.length) await db().query("INSERT INTO user_area (user_id, area_code) VALUES ?", [areas.map((a) => [id, a])]);
+  const areas = [...new Set(list.map(String))].filter((a) => valid.has(a)).sort();
+  const conn = await db().getConnection();
+  let before: string[] = [];
+  try {
+    await conn.beginTransaction();
+    const [had] = await conn.query<Row[]>("SELECT area_code FROM user_area WHERE user_id = ? ORDER BY area_code FOR UPDATE", [id]);
+    before = had.map((a) => String(a.area_code));
+    await conn.query("DELETE FROM user_area WHERE user_id = ?", [id]);
+    if (areas.length) await conn.query("INSERT INTO user_area (user_id, area_code) VALUES ?", [areas.map((a) => [id, a])]);
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    return { ok: false, error: (e as Error).message };
+  } finally {
+    conn.release();
   }
-  if (!active) await db().query("DELETE FROM user_session WHERE user_id = ?", [id]);
-  await logTeam(id, "role", String(cur.role), role, me.id);
-  await logTeam(id, "access", cur.is_active ? "on" : "off", active ? "on" : "off", me.id);
-  await logTeam(id, "areas", areasText(before), areasText(areas), me.id);
-  redirect("/admin/users?msg=saved");
+  await logTeam(id, "areas", areasText(before), areasText(areas), t.me.id);
+  refresh();
+  return { ok: true };
 }
 
 /** Signs a member out on every device (e.g. a lost tablet). */
