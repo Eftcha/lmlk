@@ -109,7 +109,7 @@ async function Basket({ params, searchParams }: Pick<P, "params" | "searchParams
         ["Locus", b.locus_code ? <A preview href={locusHref}>{String(b.locus_code)}</A> : <span className="text-amber-700 dark:text-amber-400">not linked ({String(b.legacy_locus_text ?? "empty")})</span>],
         ["Locus phase", b.locus_phase as string],
         ["Locus period", b.locus_period as string],
-        ["Sub-basket of", b.parent_no ? <A preview href={href.basket(String(b.parent_no), Number(b.parent_dup))}>{String(b.parent_no)}</A> : null],
+        ["Parent basket", b.parent_no ? <A preview href={href.basket(String(b.parent_no), Number(b.parent_dup))}>{String(b.parent_no)}</A> : null],
         ["Date", fmtDate(b.basket_date)],
         ["Square", b.square as string],
         ["From level", levelFact(tops, tops.length ? Math.max(...tops) : null, "upper levels")],

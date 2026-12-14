@@ -49,7 +49,7 @@ async function List({ searchParams }: { searchParams: Promise<SP> }) {
     { label: "From", sortKey: "from", cell: (r) => fmtNum(r.from_level), className: "text-right tabular-nums" },
     { label: "Level", sortKey: "level", cell: (r) => fmtNum(r.to_level), className: "text-right tabular-nums" },
     { label: "Pottery reading", filterKey: "readings", cell: (r) => r.readings as string },
-    { label: "Sub-basket of", sortKey: "parent", cell: (r) => (r.parent ? <A href={href.basket(String(r.parent))}>{String(r.parent)}</A> : null) },
+    { label: "Parent basket", sortKey: "parent", cell: (r) => (r.parent ? <A href={href.basket(String(r.parent))}>{String(r.parent)}</A> : null) },
     { label: "Comment", filterKey: "comment", cell: (r) => <span className="line-clamp-2 max-w-xs text-muted-foreground">{r.comment as string}</span> },
   ];
   return (

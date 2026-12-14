@@ -94,7 +94,7 @@ async function Locus({ params, searchParams }: Pick<P, "params" | "searchParams"
                 { label: "Level", sortValue: (b) => sortNum(b.to_level), cell: (b) => fmtNum(b.to_level), className: "text-right tabular-nums" },
                 { label: "Pottery reading", sortValue: (b) => sortText(b.readings), cell: (b) => b.readings as string },
                 { label: "Objects", sortValue: (b) => sortNum(b.objects), cell: (b) => (Number(b.objects) ? String(b.objects) : ""), className: "text-right" },
-                { label: "Sub-basket of", sortValue: (b) => sortText(b.parent), cell: (b) => (b.parent ? <A href={href.basket(String(b.parent))}>{String(b.parent)}</A> : null) },
+                { label: "Parent basket", sortValue: (b) => sortText(b.parent), cell: (b) => (b.parent ? <A href={href.basket(String(b.parent))}>{String(b.parent)}</A> : null) },
               ]} />
             </Section>
           ),

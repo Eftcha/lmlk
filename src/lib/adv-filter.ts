@@ -142,7 +142,7 @@ const CATALOG: Record<ListKey, AdvField[]> = {
       { rel: { from: "basket_period_reading xr", on: "xr.basket_id = b.id AND xr.deleted_at IS NULL" } }),
     field("objects.material", "Object material", "Its objects", "list", "xo.material", { rel: { from: "find_object xo", on: "xo.basket_id = b.id" } }),
     field("objects.name", "Object", "Its objects", "list", "xo.object_name", { rel: { from: "find_object xo", on: "xo.basket_id = b.id" } }),
-    field("parent", "Sub-basket of", "Related", "basket", "p.basket_no"),
+    field("parent", "Parent basket", "Related", "basket", "p.basket_no"),
     field("is_sub", "Is a sub-basket", "Related", "bool", "b.parent_basket_id IS NOT NULL"),
     hasImages("basket", "b", "Related"),
   ],
