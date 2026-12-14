@@ -65,7 +65,7 @@ export async function previewFor(path: string): Promise<Preview | null> {
     const [r] = await db().query<RowDataPacket[]>("SELECT period, quantity FROM basket_period_reading WHERE basket_id = ? ORDER BY seq", [b.id]);
     const links = [];
     if (b.locus_code) links.push({ label: `Locus ${b.locus_code}`, href: href.locus(Number(b.locus_season), String(b.locus_area), Number(b.locus_no)) });
-    if (b.parent_no) links.push({ label: `Sub-basket of ${b.parent_no}`, href: href.basket(String(b.parent_no), Number(b.parent_dup)) });
+    if (b.parent_no) links.push({ label: `Parent basket ${b.parent_no}`, href: href.basket(String(b.parent_no), Number(b.parent_dup)) });
     return {
       kind: "Basket", title: `Basket ${b.basket_no}`, href: href.basket(String(b.basket_no), dup),
       badges: [b.content].filter(Boolean).map(String), status: b.status as string,

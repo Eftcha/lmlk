@@ -122,7 +122,7 @@ async function basketParts(b: Row, id: string): Promise<Parts> {
     subtitle: [shortCode(b.locus_code), b.locus_phase && `Phase ${b.locus_phase}`, b.locus_period].filter(Boolean).map(txt).join(" · "),
     facts: [
       ["Season", txt(b.season_code)], ["Area", txt(b.area_code)], ["Locus", shortCode(b.locus_code)],
-      ["Sub-basket of", b.parent_no ? txt(b.parent_no) + (Number(b.parent_dup) ? ` (${b.parent_dup})` : "") : ""],
+      ["Parent basket", b.parent_no ? txt(b.parent_no) + (Number(b.parent_dup) ? ` (${b.parent_dup})` : "") : ""],
       ["From level (highest)", fmtNum(b.from_level) + (lv("from").length > 1 ? ` (×${lv("from").length})` : "")],
       ["Level (lowest)", fmtNum(b.to_level) + (lv("to").length > 1 ? ` (×${lv("to").length})` : "")],
     ],

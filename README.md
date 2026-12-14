@@ -281,8 +281,8 @@ the new record's card opens after saving. A sub-basket gets the next free number
 
 - **Excel** (every list page, every signed-in user): the list as it is filtered and sorted now — search, season, area,
   column-header filters — as an .xlsx file (`/api/export/<list>`, src/lib/export.ts). Columns: the record's
-  identification, then every field shown on the record page (hidden fields left out), then counts / levels / pottery
-  reading. Dates are real Excel dates, levels and numbers are numbers; header row frozen with filters. Up to 60,000 rows.
+  identification (without the duplicate number, "Dup"), then every field shown on the record page (hidden fields left
+  out), then counts / levels / pottery reading. Dates are real Excel dates, levels and numbers are numbers; header row frozen with filters. Up to 60,000 rows.
 - **Excel with an Advanced filter** adds a column for each field the filter uses (find and omit requests, in filter
   order) that is not a column already, right after the identification, with a blue header and the field's label: e.g.
   baskets found by Locus period and Content get a **Locus period** column. Related-record fields (pottery reading
